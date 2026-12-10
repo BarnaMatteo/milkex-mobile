@@ -414,25 +414,27 @@
     dark() ? drawSpace(t) : drawQuantum(t);
   }
   let last = 0;
-  let drawnStill = "", cleared = false;
+  let drawnStill = "";
   function loop(t) {
     requestAnimationFrame(loop);
     const RC = document.documentElement.classList;
-    if (window.MX_PLAYGROUND && !window.MX_PLAYGROUND()) {        // MILKeX Mobile fuori dai giochi: tela vuota, nessun calcolo
-      if (!cleared) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cleared = true; }
-      return;
-    }
-    cleared = false;
+    // dimensioni sempre allineate alla finestra (anche a sfondo fermo): niente tela stirata né vuota all'avvio
+    { const L = host.getBoundingClientRect().left;
+      if (!W || !H || Math.abs(cv.clientWidth - W) > 1 || Math.abs(cv.clientHeight - H) > 1 || Math.abs((innerWidth - L) - W) > 1) size(); }
+    if (!W || !H) return;
     still = reduced || RC.contains("noanim") || RC.contains("bgstill") || (window.MX_PLAYGROUND && !window.MX_PLAYGROUND());
     if (still) { const k = document.documentElement.dataset.theme + W + "x" + H; if (k === drawnStill) return; drawnStill = k; frame(0); return; }
     drawnStill = "";
     if (t - last < (!document.hasFocus() ? 100 : RC.contains("bglite") ? 70 : SMALL() ? 50 : 41)) return; last = t;
-    const L = host.getBoundingClientRect().left;
-    if (Math.abs(cv.clientWidth - W) > 1 || Math.abs(cv.clientHeight - H) > 1 || Math.abs((innerWidth - L) - W) > 1) size();
     frame(t);
   }
   size();
   addEventListener("resize", size);
+  // il telefono può svuotare le tele quando l'app va in secondo piano: al ritorno si ricostruiscono
+  const back = () => { if (!document.hidden) size(); };
+  document.addEventListener("visibilitychange", back); addEventListener("pageshow", back); cv.addEventListener("contextrestored", back);
+  if (window.ResizeObserver) new ResizeObserver(() => { size(); drawnStill = ""; }).observe(cv);
+  addEventListener("pageshow", () => { size(); drawnStill = ""; });
   new MutationObserver(() => requestAnimationFrame(frame)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   requestAnimationFrame(loop);
 })();

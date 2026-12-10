@@ -6,10 +6,14 @@
    Sta sopra a tutto, ma non intercetta i clic. Ogni posa è fatta di parametri che si interpolano piano,
    così i passaggi (sdraiata → in piedi → salto) sono continui. */
 (() => {
+  const SFX = (n, v) => window.MX_SFX && window.MX_SFX(n, v);   // suoni del laboratorio (milk-game.js)
+  // MX_COW_LIB: caricata solo per disegnare Mimì altrove (es. Quantum Mimì nell'editor): niente mucca a spasso sulla pagina
+  const LIB = !!window.MX_COW_LIB && !window.MX_COW_LIB_DONE;
+  if (window.MX_COW && LIB) return;
   const cv = document.createElement("canvas");
   cv.className = "milkcat"; cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:60;pointer-events:none";
   cv.setAttribute("aria-hidden", "true");
-  document.body.append(cv);
+  if (!LIB) document.body.append(cv);
   let ctx = cv.getContext("2d");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let still = reduced;
@@ -18,6 +22,9 @@
   let W = 0, H = 0, D = 1;
   function size() { D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; }
   size(); addEventListener("resize", size);
+  // il telefono può svuotare le tele quando l'app va in secondo piano: al ritorno si ricostruiscono
+  const back = () => { if (!document.hidden) size(); };
+  document.addEventListener("visibilitychange", back); addEventListener("pageshow", back); cv.addEventListener("contextrestored", back);
 
   // ---------- i tetti ----------
   function roofs() {
@@ -63,6 +70,7 @@
     ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(kx, ky); ctx.stroke();
     ctx.lineWidth = w * .8; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
     ctx.fillStyle = hoof; ctx.beginPath(); ctx.roundRect(fx - 2.6, fy - 2.2, 5.2, 3.2, 1); ctx.fill();
+    return [x, y, kx, ky, fx, fy, w];
   }
   // ossa (per la mucca scheletro)
   const BONE = "#f1eadb", BONE_D = "#cfc5b2", OUT = "#3a3346";
@@ -79,13 +87,15 @@
   function tailPts(t, x0, y0, s) {
     const pts = [], sw = Math.sin(t * .0021) * .35 + Math.sin(t * .0057) * .12;
     if (s.float) {                                   // nello spazio la coda galleggia ondulando all'indietro
-      for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push([x0 - 2 - u * 13, y0 - u * 4 + Math.sin(u * 5 + t * .004) * 2.6 * u]); }
+      for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push([x0 + 4 - u * 19, y0 + 1 - u * 5 + Math.sin(u * 5 + t * .004) * 2.6 * u]); }
       return pts;
     }
+    pts.push([x0 + 4, y0 + 1]);                      // radice dentro il corpo: la coda resta attaccata in ogni posa
     for (let k = 0; k <= 10; k++) { const u = k / 10; pts.push([x0 - 2 - u * 3 + Math.sin(u * 2.4) * sw * 9 * (1 - s.lie * .6) - s.lie * u * 6, y0 + u * (14 - s.lie * 8)]); }
     return pts;
   }
 
+  let FIT = null;
   function drawCow(t, s, dead) {
     const bob = s.air ? 0 : Math.abs(Math.sin(s.p)) * .9 * (s.walk || 0);
     const by = -24 + s.lie * 11 + s.crouch * 3 - bob;            // centro del corpo
@@ -93,8 +103,9 @@
     const legTop = by + 7;
     // zampe lontane
     let [a1, a2] = legAng(s.p, Math.PI, s, false); ctx.globalAlpha *= .85;
-    leg(-12, legTop, a1, a2, 7.5, 4.2, MILK_S, "#5b4d47", dead);
-    [a1, a2] = legAng(s.p, 0, s, true); leg(12, legTop, a1, a2, 7.5, 4, MILK_S, "#5b4d47", dead); ctx.globalAlpha /= .85;
+    const far = [leg(-12, legTop, a1, a2, 7.5, 4.2, MILK_S, "#5b4d47", dead)];
+    [a1, a2] = legAng(s.p, 0, s, true); far.push(leg(12, legTop, a1, a2, 7.5, 4, MILK_S, "#5b4d47", dead)); ctx.globalAlpha /= .85;
+    if (FIT && FIT.legs && !dead) { ctx.save(); FIT.legs(ctx, t, far, true); ctx.restore(); }   // vestiti sulle zampe lontane (in ombra)
     // coda con il ciuffo
     const tp = tailPts(t, -19, by - 5, s);
     if (dead) tp.forEach(([x, y], k) => vert(x, y, 1.5 - k * .08, k));
@@ -121,26 +132,34 @@
       ctx.fillStyle = g; ctx.fill(body);
       ctx.save(); ctx.clip(body);
       for (const [x, y, rx, ry, r, c] of SPOTS_BODY) { ctx.fillStyle = c; ctx.globalAlpha *= .92; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, r, 0, 6.283); ctx.fill(); ctx.globalAlpha /= .92; }
+      if (FIT && FIT.body) { ctx.save(); FIT.body(ctx, t); ctx.restore(); }   // vestiti: tagliati sul corpo, poi presi dall'ombra
       const sh = ctx.createLinearGradient(0, -11, 0, 11); sh.addColorStop(0, "rgba(255,255,255,.35)"); sh.addColorStop(.5, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(60,40,70,.18)");
       ctx.fillStyle = sh; ctx.fill(body);
       ctx.restore();
       ctx.strokeStyle = "rgba(42,34,54,.35)"; ctx.lineWidth = .9; ctx.stroke(body);
+      if (FIT && FIT.over) { ctx.save(); FIT.over(ctx, t); ctx.restore(); }
       if (s.lie < .5) { ctx.fillStyle = PINK; ctx.beginPath(); ctx.ellipse(-5, 9.5, 3.4, 2 * (1 - s.lie * 2), 0, 0, Math.PI); ctx.fill(); }   // mammella
     }
     ctx.restore();
     // zampe vicine
-    [a1, a2] = legAng(s.p, 0, s, false); leg(-14, legTop, a1, a2, 7.5, 4.6, MILK, "#4a3d38", dead);
-    [a1, a2] = legAng(s.p, Math.PI, s, true); leg(10, legTop, a1, a2, 7.5, 4.4, MILK, "#4a3d38", dead);
+    [a1, a2] = legAng(s.p, 0, s, false); const near = [leg(-14, legTop, a1, a2, 7.5, 4.6, MILK, "#4a3d38", dead)];
+    [a1, a2] = legAng(s.p, Math.PI, s, true); near.push(leg(10, legTop, a1, a2, 7.5, 4.4, MILK, "#4a3d38", dead));
+    if (FIT && FIT.legs && !dead) { ctx.save(); FIT.legs(ctx, t, near, false); ctx.restore(); }
     // collo e testa: si abbassa per brucare, si alza per muggire
     const hx = 22 - s.graze * 1.5, hy = by - 6 + s.graze * 10 - s.moo * 3, hr = -.15 + s.graze * 1.05 - s.moo * .45;
     if (dead) { for (let k = 0; k <= 4; k++) { const u = k / 4; vert(lerp(14, hx - 4, u), lerp(by - 6, hy, u), 1.7, k); } }
     else {
+      if (FIT && FIT.neckBack) { ctx.save(); FIT.neckBack(ctx, t, 12, by - 3, hx - 4, hy); ctx.restore(); }   // la parte dietro al collo
       ctx.strokeStyle = MILK; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(12, by - 3); ctx.lineTo(hx - 4, hy); ctx.stroke();
       ctx.strokeStyle = "rgba(42,34,54,.25)"; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(13, by - 8); ctx.lineTo(hx - 5, hy - 4.5); ctx.stroke();
     }
+    if (FIT && FIT.neck && !dead) { ctx.save(); FIT.neck(ctx, t, 12, by - 3, hx - 4, hy); ctx.restore(); }
     ctx.save(); ctx.translate(hx, hy); ctx.rotate(hr);
+    if (FIT && FIT.headBack && !dead && !s.float) { ctx.save(); FIT.headBack(ctx, t); ctx.restore(); }   // la parte dietro alla testa
     (dead ? skull : head)(t, s);
+    if (FIT && FIT.head && !dead && !s.float) { ctx.save(); FIT.head(ctx, t); ctx.restore(); }
     ctx.restore();
+    if (FIT && FIT.prop && !dead) { ctx.save(); if (s.float) { ctx.translate(36, 0); ctx.scale(.8, .8); ctx.translate(-31, 0); } FIT.prop(ctx, t, by); ctx.restore(); }   // col casco: più in là e più piccolo
     ctx.restore();
   }
   function head(t, s) {
@@ -240,6 +259,15 @@
     }
   }
 
+  // disegno di Mimì e della nuvola quantistica su un'altra tela (usato da Quantum Mimì)
+  window.MX_COW = {
+    // fit (facoltativo): vestiti disegnati nelle coordinate della mucca: body (tagliato sul corpo), over, neck, head, prop
+    draw(c, t, s, dead, fit) { const k = ctx; ctx = c; FIT = fit || null; try { drawCow(t, s, dead); } finally { ctx = k; FIT = null; } },
+    fog(c, t, x, y, k, dir, hot) { const kk = ctx; ctx = c; try { drawFog(t, x, y, k, dir, hot); } finally { ctx = kk; } },
+    // Mumù astronauta (usato da Sidereus): la stessa del tema scuro, con il casco
+    astro(c, t, x, y, ang, fit) { const kk = ctx; ctx = c; FIT = fit || null; try { drawAstro(t, x, y, ang); } finally { ctx = kk; FIT = null; } },
+  };
+  if (LIB) return;
   // ---------- comportamento ----------
   const rand = (a, b) => a + Math.random() * (b - a);
   // la posa attuale si avvicina piano alla posa voluta: niente scatti
@@ -409,7 +437,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
 <rect x="28" y="50" width="14" height="12" rx="3" fill="#2a2236"/><circle cx="62" cy="8" r="2.4" fill="#f0884a"/></svg>`;
   const css = document.createElement("style");
   css.textContent = `
-.cowdock{position:fixed;right:22px;bottom:22px;z-index:70;display:flex;gap:10px;align-items:flex-end}
+.cowdock{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:70;display:flex;gap:10px;align-items:flex-end}
 .cowtool{width:64px;height:58px;border-radius:18px;background:var(--milk);border:1px solid var(--line);box-shadow:var(--sh-1);display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;transition:transform .15s,opacity .2s}
 .cowtool:hover{transform:translateY(-2px)}
 .cowtool svg{width:46px;height:42px;pointer-events:none}
@@ -442,7 +470,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
     boxEl.style.left = BOX.x + "px"; boxEl.style.top = BOX.y + "px";
   }
   function boxClose() {
-    BOX.state = "boxed"; BOX.measured = null; saveBox();
+    BOX.state = "boxed"; BOX.measured = null; saveBox(); SFX("lab-scatola");
     boxEl.innerHTML = boxSvg(false) + XR; paintTools();
     boxEl.classList.remove("shut"); void boxEl.offsetWidth; boxEl.classList.add("shut");
   }
@@ -540,7 +568,7 @@ ${open ? '<path d="M8 30l18-10h46l-18 10z" fill="#3a2c22"/><path d="M8 30L1 15h4
 <text x="6" y="116" font-family="Latin Modern,Georgia,serif" font-size="13" fill="#1d1726"><tspan font-size="8" dy="-5">238</tspan><tspan dy="5">U</tspan></text>
 </svg>`;
   const tSling = document.createElement("div"); tSling.className = "cowtool"; tSling.innerHTML = slingSvg;
-  tSling.title = "Cannone all'uranio: clic per prenderlo, poi mira con il puntatore e clicca (o tocca) per sparare raggi gamma alla mucca";
+  tSling.title = "Cannone all'uranio: clic per prenderlo, poi orienta la canna (col dito: tieni premuto e trascina) e lascia per sparare; vicino alla mucca la mira si aggancia da sola";
   dock.prepend(tSling);
   const big = document.createElement("div"); big.className = "slingbig"; big.hidden = true;
   big.innerHTML = BIG_SLING_SVG;
@@ -568,16 +596,56 @@ html.ucanon,html.ucanon body{cursor:crosshair}
     big.querySelector(".ubar").style.transform = `rotate(${(AIM.a + Math.PI / 2) * 180 / Math.PI}deg)`;
   };
   addEventListener("pointermove", e => { if (canOn()) aim(e.clientX, e.clientY); }, { passive: true });
-  let lastShot = 0;
+  // mira assistita: se la canna punta entro ~20° dalla mucca, il colpo va dritto su di lei (e il mirino diventa verde)
+  const muzzle = () => { const p = pivot(), L = 58 * p.k; return { x: p.x + Math.cos(AIM.a) * L, y: p.y + Math.sin(AIM.a) * L, k: p.k }; };
+  const lock = () => {
+    const c = window.MILK_COW; if (!c || BOX.state === "boxed") return null;
+    const m = muzzle(), ty = c.y - 22, a = Math.atan2(ty - m.y, c.x - m.x);
+    let d = a - AIM.a; d = Math.atan2(Math.sin(d), Math.cos(d));
+    return Math.abs(d) < .35 ? { a, x: c.x, y: ty } : null;
+  };
+  let lastShot = 0, hold = null;
+  // tieni premuto e trascina per orientare la canna (con la linea di mira), lascia per sparare; col mouse basta un clic
+  // con il cannone in mano si può mirare ovunque: i clic sulla pagina (nomi dei progetti, pulsanti, link…) non aprono
+  // niente. Restano attivi solo gli attrezzi della mucca (per posare il cannone); anche Esc lo posa.
+  const tools = t => t && t.closest && t.closest(".cowdock,.cowhelp,.cowtool");
+  let eat = 0;   // fino a quando ignorare i clic generati dal tiro
+  const block = e => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   addEventListener("pointerdown", e => {
-    if (!canOn() || (e.target.closest && e.target.closest(".cowdock,.cowhelp,button,a,input,textarea,select,label,.bar,[contenteditable]"))) return;
+    if (!canOn() || tools(e.target) || e.button > 0) return;
+    block(e); eat = Infinity;
+    try { e.target.releasePointerCapture && e.target.releasePointerCapture(e.pointerId); } catch { }
+    hold = e.pointerId; aim(e.clientX, e.clientY);
+  }, true);
+  for (const ty of ["mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "touchend"])
+    addEventListener(ty, e => { if ((canOn() || performance.now() < eat) && !tools(e.target)) block(e); }, { capture: true, passive: false });
+  addEventListener("keydown", e => { if (e.key === "Escape" && !big.hidden) tSling.click(); });
+  addEventListener("pointercancel", e => { if (e.pointerId === hold) { hold = null; eat = performance.now() + 400; } }, true);
+  addEventListener("pointerup", e => {
+    if (e.pointerId !== hold) return; hold = null;
+    block(e); eat = performance.now() + 400;   // il click che segue il rilascio viene ignorato
+    if (!canOn()) return;
     const now = performance.now(); if (now - lastShot < 260) return; lastShot = now;
     aim(e.clientX, e.clientY);
-    const p = pivot(), vx = Math.cos(AIM.a), vy = Math.sin(AIM.a), L = 58 * p.k;
-    RAYS.push({ x: p.x + vx * L, y: p.y + vy * L, vx, vy, sp: 1.15, t0: now, kind: "gamma" });
-    FLASH.t0 = now; FLASH.x = p.x + vx * L; FLASH.y = p.y + vy * L;
+    const lk = lock(), a = lk ? lk.a : AIM.a, m = muzzle(), vx = Math.cos(a), vy = Math.sin(a);
+    RAYS.push({ x: m.x, y: m.y, vx, vy, sp: 1.15, t0: now, kind: "gamma", homing: !!lk }); SFX("lab-cannone");
+    FLASH.t0 = now; FLASH.x = m.x; FLASH.y = m.y;
     big.classList.remove("fire"); void big.offsetWidth; big.classList.add("fire");
-  });
+  }, true);
+  function aimGuide(t) {                                   // linea tratteggiata dalla bocca della canna + mirino sulla mucca
+    if (!canOn()) return;
+    const m = muzzle(), lk = lock(), a = lk ? lk.a : AIM.a, len = lk ? Math.hypot(lk.x - m.x, lk.y - m.y) - 20 : 260 * m.k;
+    ctx.save(); ctx.lineCap = "round";
+    ctx.strokeStyle = lk ? "rgba(46,170,104,.85)" : "rgba(29,23,38,.32)"; ctx.lineWidth = lk ? 2.4 : 2;
+    ctx.setLineDash([2, 9]); ctx.lineDashOffset = -t * .03;
+    ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x + Math.cos(a) * len, m.y + Math.sin(a) * len); ctx.stroke();
+    if (lk) {
+      ctx.setLineDash([]); const r = 30 + Math.sin(t * .008) * 2;
+      ctx.beginPath(); ctx.arc(lk.x, lk.y, r, 0, 6.283); ctx.stroke();
+      for (let q = 0; q < 4; q++) { const b = q * 1.5708; ctx.beginPath(); ctx.moveTo(lk.x + Math.cos(b) * (r - 6), lk.y + Math.sin(b) * (r - 6)); ctx.lineTo(lk.x + Math.cos(b) * (r + 6), lk.y + Math.sin(b) * (r + 6)); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
   function wave(x, y, vx, vy, len, amp, k, ph, col, w, a) {
     ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.beginPath();
     for (let s = 0; s <= len; s += 2) {
@@ -598,8 +666,13 @@ html.ucanon,html.ucanon body{cursor:crosshair}
       ctx.restore();
     }
     const c = window.MILK_COW;
+    aimGuide(t);
     for (let i = RAYS.length - 1; i >= 0; i--) {
       const r = RAYS[i];
+      if (r.homing && c) {                                // il raggio agganciato segue la mucca se si sposta
+        const a0 = Math.atan2(r.vy, r.vx); let d = Math.atan2(c.y - 22 - r.y, c.x - r.x) - a0; d = Math.atan2(Math.sin(d), Math.cos(d));
+        const a1 = a0 + Math.max(-.004 * dt, Math.min(.004 * dt, d)); r.vx = Math.cos(a1); r.vy = Math.sin(a1);
+      }
       r.x += r.vx * r.sp * dt; r.y += r.vy * r.sp * dt;
       const age = t - r.t0;
       const gamma = r.kind === "gamma";
@@ -653,8 +726,10 @@ html.ucanon,html.ucanon body{cursor:crosshair}
       if (sp > MAX) { AST.vx *= MAX / sp; AST.vy *= MAX / sp; }
       AST.x += AST.vx * dt; AST.y += AST.vy * dt; AST.a += AST.va * dt;
       // rimbalzo morbido sui bordi
-      if (AST.x < 40 && AST.vx < 0 || AST.x > W - 40 && AST.vx > 0) AST.vx *= -.8;
-      if (AST.y < 50 && AST.vy < 0 || AST.y > H - 20 && AST.vy > 0) AST.vy *= -.8;
+      const hitX = AST.x < 40 && AST.vx < 0 || AST.x > W - 40 && AST.vx > 0, hitY = AST.y < 50 && AST.vy < 0 || AST.y > H - 20 && AST.vy > 0;
+      if ((hitX || hitY) && Math.hypot(AST.vx, AST.vy) > .12) SFX("lab-rimbalzo", Math.min(1, Math.hypot(AST.vx, AST.vy) * 2));   // più piano se va lenta
+      if (hitX) AST.vx *= -.8;
+      if (hitY) AST.vy *= -.8;
     }
     AST.trail.push(AST.x, AST.y); if (AST.trail.length > 40) AST.trail.splice(0, 2);
     ctx.save(); ctx.fillStyle = "rgba(196,168,255,.35)";
@@ -675,6 +750,7 @@ html.ucanon,html.ucanon body{cursor:crosshair}
       removeEventListener("pointermove", move, true); removeEventListener("pointerup", up, true);
       const h = AST.drag.hist, a = h[0], b = h[h.length - 1], dtm = Math.max(16, b[2] - a[2]);
       AST.vx = (b[0] - a[0]) / dtm * .8; AST.vy = (b[1] - a[1]) / dtm * .8; AST.va = (Math.random() - .5) * .002;
+      if (Math.hypot(AST.vx, AST.vy) > .15) SFX("lab-lancio");
       AST.drag = null;
     };
     addEventListener("pointermove", move, true); addEventListener("pointerup", up, true);
@@ -737,7 +813,7 @@ html.ucanon,html.ucanon body{cursor:crosshair}
   // ================== guida degli strumenti (tema chiaro) ==================
   const tHelp = document.createElement("div"); tHelp.className = "cowtool cowq"; tHelp.title = "Cosa fanno questi strumenti";
   tHelp.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#7a4fd0" stroke-width="1.8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.6v.2" fill="none" stroke="#7a4fd0" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  dock.prepend(tHelp);
+  tHelp.style.display = "none";   // la guida dei giochi si apre dal pulsante «?» comune (milk-tour.js), insieme a quella di MILKeX
   const helpBox = document.createElement("div"); helpBox.className = "cowhelp"; helpBox.hidden = true;
   const row = (svg, title, text, eq, col) => `<div class="hr" style="--hc:${col}"><div class="hi">${svg}</div><div><div class="ht"><b>${title}</b><span class="heq">${eq}</span></div><p>${text}</p></div></div>`;
   const COWPIC = '<svg viewBox="0 0 160 120"><g transform="translate(66 104) scale(1.45)"><ellipse cx="0" cy="-26" rx="26" ry="14" fill="#fbf7ef" stroke="#2a2236" stroke-width="2"/><ellipse cx="-8" cy="-30" rx="8" ry="5" fill="#7a4fd0"/><ellipse cx="9" cy="-22" rx="6" ry="4" fill="#db6a2c"/><circle cx="28" cy="-36" r="10" fill="#fbf7ef" stroke="#2a2236" stroke-width="2"/><ellipse cx="33" cy="-31" rx="6" ry="4" fill="#f0b3bd"/><circle cx="26" cy="-39" r="1.6" fill="#2a2236"/><path d="M-16 -14v14M-6 -14v14M8 -14v14M18 -14v14" stroke="#e7dccb" stroke-width="5" stroke-linecap="round"/></g></svg>';
@@ -749,7 +825,7 @@ html.ucanon,html.ucanon body{cursor:crosshair}
       <button class="hx" aria-label="Chiudi">×</button></div>
     <div class="hgrid">
     ${row('<canvas class="hcow" width="320" height="240"></canvas>', "La mucca", "Vive sui progetti, come su livelli di energia (sugli orbitali solo se non hai progetti). Colpita dai raggi gamma salta <b>al livello subito sopra</b>, poi torna da sola a quello di partenza ed <b>emette un fotone mentre scende</b>.", "E₂ → E₁ + ħω", "#7a4fd0")}
-    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b>: clicca o tocca dove vuoi sparare e un nucleo decade emettendo un raggio gamma. Colpita, salta eccitata al progetto subito sopra, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
+    ${row(BIG_SLING_SVG.replace(/id="ur([gh])"/g, 'id="urH$1"').replace(/url\(#ur([gh])\)/g, "url(#urH$1)"), "Cannone all'uranio", "Clic sull'icona: compare il cannone in basso al centro. La canna <b>segue il puntatore</b> (col dito: tieni premuto e trascina) e una linea mostra dove andrà il colpo; quando punta vicino alla mucca il mirino diventa verde e la mira si aggancia. Lascia per sparare: un nucleo decade emettendo un raggio gamma. Colpita, salta eccitata al progetto subito sopra, torna indietro ed emette un fotone.", "E = hν", "#3fb87a")}
     ${row(boxSvg(true), "Scatola di Schrödinger", "<b>Trascinala sulla mucca</b> per chiuderla dentro: così non disturba mentre studi. Un clic sulla scatola la apre e la mucca esce.", "|ψ⟩ = α|viva⟩ + β|morta⟩", "#b98048")}
     ${row(scanSvg, "Scanner a raggi X", "Compare quando la mucca è nella scatola. <b>Passalo sopra</b>: vedi dentro solo la parte che copri. Ogni passaggio è una nuova misura: viva o morta, 50% e 50%.", "|α|² = |β|² = ½", "#47c6d6")}
     </div>
@@ -808,8 +884,7 @@ html[data-cowgrab]{cursor:grab}
   // ================== guida del tema scuro: Mumù nello spazio ==================
   const qDark = document.createElement("div"); qDark.className = "cowtool cowq qdark"; qDark.title = "Come si gioca con Mumù";
   qDark.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#c4a8ff" stroke-width="1.8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.6v.2" fill="none" stroke="#c4a8ff" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  document.body.append(qDark);
-  if (window.MX_PLAYGROUND) qDark.style.display = "none";
+  // (qDark non va più sullo schermo: lo apre la guida comune)
   const darkBox = document.createElement("div"); darkBox.className = "cowhelp hdark"; darkBox.hidden = true;
   const GAL = '<svg viewBox="0 0 120 120"><g transform="translate(60 60)"><ellipse rx="44" ry="15" fill="none" stroke="#c4a8ff" stroke-width="2" opacity=".5" transform="rotate(-20)"/><ellipse rx="30" ry="9" fill="none" stroke="#ffb889" stroke-width="2" opacity=".6" transform="rotate(-20)"/><circle r="8" fill="#fff4e6"/><circle r="16" fill="#ffd9b8" opacity=".25"/></g><circle cx="16" cy="20" r="1.5" fill="#fff"/><circle cx="100" cy="98" r="1.2" fill="#fff"/><circle cx="96" cy="18" r="1" fill="#d9ccff"/></svg>';
   const SHIP = '<svg viewBox="0 0 120 120"><path d="M42 112l12-30h12l12 30z" fill="#f2914f" opacity=".25"/><circle cx="60" cy="56" r="16" fill="rgba(188,212,255,.18)" stroke="#dce8ff" stroke-width="2"/><circle cx="60" cy="58" r="9" fill="#fbf7ef"/><ellipse cx="60" cy="62" rx="5" ry="3.4" fill="#f0b3bd"/><circle cx="56.5" cy="55" r="1.6" fill="#1d1726"/><circle cx="63.5" cy="55" r="1.6" fill="#1d1726"/><ellipse cx="60" cy="74" rx="34" ry="10" fill="#2a2140" stroke="#c4a8ff" stroke-width="2"/><circle cx="42" cy="75" r="2.6" fill="#f2914f"/><circle cx="60" cy="77" r="2.6" fill="#f2914f"/><circle cx="78" cy="75" r="2.6" fill="#f2914f"/></svg>';
@@ -843,7 +918,8 @@ html[data-cowgrab]{cursor:grab}
     ctx = keep;
   });
   darkBox.addEventListener("click", e => { if (e.target === darkBox || e.target.closest(".hx")) darkBox.hidden = true; });
-  if (window.MX_PLAYGROUND) setInterval(() => { qDark.style.display = MX_PLAYGROUND() ? "" : "none"; }, 400);
+  // guida dei giochi del tema attuale: la apre il pulsante «?» comune
+  window.MX_GAME_HELP = () => { helpBox.hidden = darkBox.hidden = true; (document.documentElement.dataset.theme === "dark" ? qDark : tHelp).click(); };
   if (BOX.state === "closing") BOX.state = "boxed";
   paintTools();
   requestAnimationFrame(frame);

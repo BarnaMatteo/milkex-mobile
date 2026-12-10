@@ -1,20 +1,27 @@
 /* MILKeX — Nightmare before the exam (solo tema scuro, nella home).
    La mucca astronauta difende MILKeX dagli alieni dei concetti che fanno paura (Fourier, Jacobiano, tensori…).
-   Clic sull'icona in basso a destra: si apre a tutto schermo; un nuovo clic torna alla home.
+   Clic sull'icona in basso a destra: si apre a tutto schermo; si torna alla home con la casetta in alto a sinistra.
    Comandi: ← → o A D per muoversi, Spazio per sparare; con mouse o dito la mucca segue il puntatore e spara da sola.
    Record personale salvato sul computer; classifica di tutti gli utenti di MILKeX su GitHub. */
 (() => {
   if (window.MX_GAME_OPEN) return;
+  const BASE = (document.currentScript && document.currentScript.src || "").replace(/milk-game\.js.*$/, "") || "/";
   // fuori dalla home (editor, AI) il gioco c'è solo per le attese: niente pulsante fisso, si apre da "Gioca nell'attesa"
   if (!document.querySelector("main") && !window.MX_PLAYGROUND) document.documentElement.classList.add("mxwaitonly");
   const dark = () => document.documentElement.dataset.theme === "dark";
   const css = document.createElement("style");
   css.textContent = `
-.gamebtn{position:fixed;right:22px;bottom:22px;z-index:8100;width:64px;height:58px;border-radius:18px;display:grid;place-items:center;cursor:pointer;
+.gamebtn{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));z-index:3500;width:64px;height:58px;box-sizing:border-box;border-radius:18px;display:grid;place-items:center;cursor:pointer;
   background:#1a1529;border:1px solid rgba(239,234,248,.12);box-shadow:0 6px 18px rgba(0,0,0,.4);transition:transform .15s}
-.gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px}
+.gamebtn:hover{transform:translateY(-2px)}.gamebtn svg{width:42px;height:36px;display:block}
 .gamebtn.on{background:#f2914f}
 :root:not([data-theme="dark"]) .gamebtn,html.noanim .gamebtn{display:none}
+/* Quantum Mimì: nella stessa fila, con tutti e due i temi (scuro: accanto a Nightmare; chiaro: accanto agli strumenti della mucca) */
+:root .gamebtn.qm{display:grid;right:96px}   /* a sinistra della guida (?) che sta nell'angolo */
+html:not(.mxpg) .gamebtn:not(.qm){display:none!important}
+:root:not([data-theme="dark"]) .gamebtn.qm{right:var(--qmr,244px);background:#fffcf6;border-color:rgba(42,34,54,.14);box-shadow:0 6px 16px -8px rgba(42,34,54,.35)}
+html.mxwaitonly .gamebtn.qm{display:none!important}   /* con le animazioni ridotte il pulsante Giochi resta: è un comando, non un effetto */
+@media (max-width:699px){:root .gamebtn.qm{right:68px}}
 .mxwait{display:none;position:fixed;left:50%;top:var(--mxwt,64px);transform:translateX(-50%);z-index:8150;align-items:center;gap:8px;
   padding:4px 6px 4px 10px;font-size:11px!important;opacity:.85;border-radius:999px;background:rgba(26,21,41,.92);border:1px solid rgba(196,168,255,.3);color:#efeaf8;font:500 13px system-ui,sans-serif;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 html.mxplaying .mxwait{display:flex}
@@ -26,11 +33,68 @@ html.mxplaying .mxwait{display:flex}
 @keyframes mxpop{50%{transform:translateX(-50%) scale(1.08)}}
 html.mxwaitonly .gamebtn{display:none}
 body:has(#splash:not(.out)) .gamebtn{display:none!important}   /* niente pulsante del gioco durante l'animazione di avvio */
-html.mxplaying .gamebtn{display:grid!important;z-index:8100}
+html.mxplaying .gamebtn{display:none!important}   /* durante il gioco si esce dal pulsante Home in alto a sinistra */
+/* barra in alto dei giochi: Home a sinistra, vite (e sotto i punti) al centro, record a destra */
+.mxhome{pointer-events:auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;
+  background:rgba(26,21,41,.85);border:1px solid rgba(239,234,248,.16);color:#efeaf8;transition:transform .15s,border-color .15s}
+.mxhome svg{width:22px;height:22px}.mxhome:hover{border-color:#f2914f;color:#f2914f}.mxhome:active{transform:scale(.94)}
+.mxhome span{display:none}
+.mxleft{display:flex;align-items:center;gap:8px}.mxleft .mxsnd{width:34px;height:34px}.mxleft .mxsnd svg{width:18px;height:18px}.mxsnd.off{opacity:.55}
+.mxleft{position:relative}.mxsndpop{display:none}
+@media (max-width:699px){.mxleft{gap:6px}.mxleft .mxsnd{width:38px;height:38px}.mxleft .mxsnd svg{width:19px;height:19px}.mxleft .mxsnd[data-k="music"]{display:none}.mxleft .mxsnd.off{opacity:1}
+  .mxsndpop.on{display:flex;flex-direction:column;gap:2px;position:absolute;top:calc(100% + 8px);left:0;z-index:5;pointer-events:auto;min-width:170px;padding:6px;border-radius:14px;
+    background:rgba(26,21,41,.96);border:1px solid rgba(239,234,248,.16);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .mxsndpop button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px;border:0;border-radius:10px;background:none;color:#efeaf8;font:500 14px system-ui,sans-serif;cursor:pointer}
+  .mxsndpop button:active{background:rgba(239,234,248,.08)}
+  .mxsndpop i{position:relative;width:34px;height:20px;border-radius:10px;background:rgba(239,234,248,.2);transition:background .15s;flex:none}
+  .mxsndpop i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#efeaf8;transition:transform .15s}
+  .mxsndpop button.on i{background:#f2914f}.mxsndpop button.on i::after{transform:translateX(14px)}
+  .mxsndpop button:disabled{opacity:.45}}
+:root:not([data-theme="dark"]) .mxfl .mxhome{background:rgba(255,253,250,.85);border-color:rgba(106,63,208,.22);color:#1f1830}
+@media (max-width:699px){.mxhome{width:38px;height:38px}.mxhome svg{width:20px;height:20px}}
 html.mxplaying #offline{display:none!important}
 @media (max-width:699px){.gamebtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:48px;height:44px;border-radius:14px}.gamebtn svg{width:32px;height:28px}}
 .mxgame{position:fixed;inset:0;z-index:8000;background:#0b0814;touch-action:none;cursor:crosshair}
 .mxgame[hidden]{display:none}
+/* domanda vero/falso della seconda possibilità */
+.mxquiz{text-align:center;max-width:440px;margin:0 auto}
+.mxquiz .k{font:500 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:#ff6f7a}
+.mxquiz h3{font-family:"UnifrakturMaguntia","Old English Text MT",serif;font-weight:400;font-size:38px;margin:4px 0 6px;color:#f3e7d8}
+.mxquiz .q{font:italic 19px/1.45 "Latin Modern","CMU Serif",Georgia,serif;color:#efeaf8!important;margin:6px 0 16px!important}
+.mxquiz .b{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:stretch}
+.mxquiz .b button{flex:1 1 140px;max-width:220px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.15!important;padding:10px 18px!important;font-size:18px!important}
+.mxdim{background:rgba(8,5,18,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);pointer-events:auto!important;animation:mxDimIn .35s ease both}
+.mxfl .mxdim{background:rgba(20,14,40,.35)}
+@keyframes mxDimIn{from{background:rgba(8,5,18,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+.mxquiz .b button.alt{background:transparent!important;color:#efeaf8!important;border:1px solid rgba(239,234,248,.35)!important}
+.mxquiz .tm{position:relative;height:6px;border-radius:3px;background:rgba(239,234,248,.12);margin:0 auto 16px;max-width:320px}
+.mxquiz .tm i{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:3px;background:#f2914f}
+.mxquiz .tm span{position:absolute;right:-30px;top:-8px;font:600 14px "Geist Mono",ui-monospace,monospace;color:#f2914f}
+.mxquiz .tm.hurry i{background:#ff5a6e}.mxquiz .tm.hurry span{color:#ff5a6e;animation:mxBlink .5s steps(2) infinite}
+.mxquiz .b button.yes{background:#3fae6a!important;color:#fff!important;border-color:transparent!important}
+.mxquiz .b button.no{background:#c8243c!important;color:#fff!important;border-color:transparent!important}
+.mxquiz .r{font:15px/1.45 "Latin Modern",serif;margin:14px 0 0!important;color:#d9cfe8!important}
+.mxquiz .r b{font-weight:600}
+.mxfl .mxquiz .k{color:var(--q-vio)}.mxfl .mxquiz h3{font-family:"Latin Modern",serif;color:var(--q-ink);font-size:34px}
+.mxfl .mxquiz .q{color:var(--q-ink)!important}.mxfl .mxquiz .r{color:var(--q-mut)!important}
+.mxfl .mxquiz .b button.alt{color:var(--q-ink)!important;border-color:var(--q-line)!important}
+.mxfl .mxquiz .tm{background:var(--q-line)}
+#mxchoose{position:fixed;inset:0;z-index:8300;display:grid;place-items:center;background:rgba(29,23,38,.35);padding:16px;box-sizing:border-box;animation:mxcIn .2s ease}
+@keyframes mxcIn{from{opacity:0}}
+#mxchoose .mxc{width:min(440px,100%);background:#fffcf6;border:1px solid rgba(42,34,54,.12);border-radius:22px;padding:22px;box-shadow:0 24px 60px -20px rgba(42,34,54,.5);
+  font-family:"Latin Modern","CMU Serif",Georgia,serif;color:#2a2236;text-align:center}
+#mxchoose .k{font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7a4fd0}
+#mxchoose h3{font-weight:400;font-size:28px;margin:2px 0 14px}
+#mxchoose button{display:block;width:100%;text-align:left;margin:8px 0;padding:12px 16px;border-radius:14px;border:1px solid rgba(42,34,54,.14);background:#fff;cursor:pointer;font:inherit;color:inherit}
+#mxchoose button:hover{border-color:#db6a2c}
+#mxchoose button b{display:block;font-weight:400;font-size:21px}#mxchoose button b em{color:#db6a2c}
+#mxchoose button b.gth{font-family:"UnifrakturMaguntia","Old English Text MT",serif;color:#9e1328}
+#mxchoose button span{font-style:italic;font-size:14px;color:#6a6276}
+#mxchoose button.no{text-align:center;border:0;background:none;color:#6a6276;font-size:15px}
+:root[data-theme="dark"] #mxchoose .mxc{background:#1a1529;border-color:rgba(196,168,255,.22);color:#efeaf8}
+:root[data-theme="dark"] #mxchoose button{background:#221b35;border-color:rgba(196,168,255,.18)}
+:root[data-theme="dark"] #mxchoose button span,:root[data-theme="dark"] #mxchoose button.no{color:#b5aacb}:root[data-theme="dark"] #mxchoose button.no{background:none}
+:root[data-theme="dark"] #mxchoose .k{color:#c4a8ff}:root[data-theme="dark"] #mxchoose button b.gth{color:#ff6f7a}
 /* nell'attesa della compilazione: finestra più piccola sopra la pagina, così si vede che MILKeX sta ancora lavorando */
 .mxgame.mini{inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,72vw);height:min(700px,76vh);border-radius:20px;overflow:hidden;
   border:1px solid rgba(239,234,248,.18);box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 100vmax rgba(11,8,20,.28)}
@@ -44,7 +108,11 @@ html.mxplaying.mxmini{overflow:auto!important}
   font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;pointer-events:none}
 .mxhud{padding-top:calc(14px + env(safe-area-inset-top))!important}
 @media (display-mode:standalone){.mxhud{padding-top:max(36px,calc(14px + env(safe-area-inset-top)))!important}}   /* iPad/iPhone come app: sotto la barra di stato */
-.mxhud{display:grid!important;grid-template-columns:1fr auto 1fr}.mxhud>span:last-child{justify-self:end}   /* vite sempre al centro */
+.mxhud{display:grid!important;grid-template-columns:1fr auto 1fr;pointer-events:none;padding-bottom:10px!important;
+  background:linear-gradient(180deg,rgba(11,8,20,.92),rgba(11,8,20,.72));border-bottom:1px solid rgba(239,234,248,.08);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mxhud>span:first-child{justify-self:start}.mxhud>span:last-child{justify-self:end}   /* vite sempre al centro */
+.mxhud .hc{display:flex;flex-direction:column;align-items:center;gap:3px}
+.mxhud .hc .sc{font-size:15px;line-height:1}.mxhud .hc .sc b{font-size:19px}
 .mxhud .lives{display:flex;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(26,21,41,.85);border:1px solid rgba(239,234,248,.14)}
 .mxhud .lives svg{width:30px;height:25px;transition:opacity .3s,filter .3s}
 .mxhud .lives svg.off{opacity:.22;filter:grayscale(1)}
@@ -66,6 +134,15 @@ html.mxplaying.mxmini{overflow:auto!important}
 .mxover button{background:#f2914f;color:#1d1222;border:0;border-radius:999px;padding:10px 22px;font:inherit;font-weight:600;cursor:pointer}
 .mxover ol{text-align:left;margin:10px auto 16px;padding-left:22px;font-family:"Geist Mono",monospace;font-size:13px;color:#d9ccff;max-width:260px}
 .mxover ol li.me{color:#f2914f}
+.mxover .mxu,.mxfl .mxu{font-style:italic;font-family:"Latin Modern",serif;color:#c4a8ff;font-size:.95em}
+.mxname{margin:10px auto 14px;max-width:300px;text-align:center}
+.mxname label{display:block;font-family:"Latin Modern",serif;font-style:italic;font-size:15px;opacity:.85;margin-bottom:6px}
+.mxname div{display:flex;gap:6px}
+.mxname input{flex:1;min-width:0;padding:9px 12px;border-radius:999px;border:1px solid rgba(196,168,255,.35);background:rgba(255,255,255,.06);color:inherit;font:15px "Geist",system-ui,sans-serif;outline:0}
+.mxname input:focus{border-color:#f2914f}
+.mxname button{margin:0!important;padding:9px 16px!important;font-size:15px!important}
+.mxname small{display:block;margin-top:6px;opacity:.6;font-size:11.5px}
+:root:not([data-theme="dark"]) .mxfl .mxname input{background:#fff;border-color:rgba(106,63,208,.25)}
 .mxover small{display:block;color:#9a90b2;font-size:12px;margin-top:8px}
 .mxintro{position:relative;overflow:hidden;padding:34px 40px 28px!important;min-width:min(560px,92vw)!important;
   background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(180,30,50,.28),transparent 70%),linear-gradient(180deg,#1a1022,#0d0814)!important;border-color:rgba(242,145,79,.25)!important}
@@ -106,16 +183,121 @@ html.mxplaying.mxmini{overflow:auto!important}
 <circle cx="24" cy="13" r="9" fill="rgba(188,212,255,.18)" stroke="rgba(220,232,255,.9)" stroke-width="1.2"/></svg>`;
   const btn = document.createElement("div"); btn.className = "gamebtn"; btn.title = "Nightmare before the exam: clic per giocare, di nuovo clic per tornare"; btn.innerHTML = ICON;
   document.body.append(btn);
+  // pulsante di Quantum Mimì (home del computer, entrambi i temi)
+  if (window.MX_PLAYGROUND) document.documentElement.classList.add("mxpg");
+  const qbtn = document.createElement("div"); qbtn.className = "gamebtn qm"; qbtn.title = "MILKeX Games: tutti i giochi"; qbtn.setAttribute("role", "button"); qbtn.setAttribute("aria-label", "Giochi");
+  qbtn.innerHTML = `<svg viewBox="0 0 48 40"><path d="M14 10h20c7 0 11 5 12 13l1 6c.6 4-2 7-5 7-2.6 0-4-1.6-5.6-4L34 29H14l-2.4 3c-1.6 2.4-3 4-5.6 4-3 0-5.6-3-5-7l1-6C3 15 7 10 14 10z" fill="#fbf7ef" stroke="#2a2236" stroke-width="1.6"/>
+<path d="M13 16v8M9 20h8" stroke="#7a4fd0" stroke-width="2.6" stroke-linecap="round"/><circle cx="33" cy="17.5" r="2.2" fill="#db6a2c"/><circle cx="37.5" cy="22" r="2.2" fill="#7a4fd0"/><circle cx="28.5" cy="22" r="2.2" fill="#7a4fd0"/><circle cx="33" cy="26.5" r="2.2" fill="#db6a2c"/>
+<path d="M21 6l-1.5-3M27 6l1.5-3" stroke="#d8c9a8" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  qbtn.onclick = () => window.MX_GAMES_OPEN && window.MX_GAMES_OPEN();
+  if (!window.MX_PLAYGROUND) document.body.append(qbtn);
+  // tema chiaro: si mette subito a sinistra degli strumenti della mucca (la loro larghezza cambia con lo schermo)
+  const placeQ = () => { const d = document.querySelector(".cowdock"); if (d && d.offsetWidth) qbtn.style.setProperty("--qmr", (innerWidth - d.getBoundingClientRect().left + 10) + "px"); };
+  setInterval(placeQ, 1500); addEventListener("resize", placeQ);
+  // ---------- suoni dei giochi (file in static/sounds, fatti dall'autore; quelli non elencati qui restano muti) ----------
+  // tutti i file hanno lo stesso volume (normalizzati a −16 LUFS, la musica a −20): qui non si corregge niente a mano
+  const SOUNDS = ["nightmare-sparo", "nightmare-colpito", "nightmare-raccolto", "nightmare-danno", "nightmare-fine", "record",
+    "mimi-salto", "mimi-tunnel", "mimi-fine", "mimi-musica", "lab-lancio", "lab-rimbalzo", "lab-cannone", "lab-scatola", "giusto", "sbagliato", "clic"];
+  const sndBase = (window.ROOT || "/") + "sounds/";
+  // due interruttori indipendenti: i suoni (effetti) e la musica
+  const soundOn = () => { try { return localStorage.getItem("milkex.sound") !== "0"; } catch { return true; } };
+  const musicOn = () => { try { return localStorage.getItem("milkex.music") !== "0"; } catch { return true; } };
+  const PHONE = () => matchMedia("(max-width:699px), (pointer:coarse) and (max-width:1024px)").matches;
+  // sul telefono si spara di continuo: suoni più corti e poche voci insieme, così non si accavallano
+  const LIMIT = { "nightmare-sparo": { phone: .12, voices: 2, gap: 70 }, "nightmare-colpito": { phone: .2, voices: 3, gap: 40 }, "lab-rimbalzo": { voices: 3, gap: 60 } };
+  let AC = null, master = null; const bufs = {}, live = {}, lastT = {};
+  const ac = () => { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination); } catch { AC = null; } } return AC; };
+  const loadSnd = name => bufs[name] || (bufs[name] = fetch(sndBase + name + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, ko) => ac().decodeAudioData(b, ok, ko))).catch(() => null));
+  window.MX_SFX = (name, vol = 1) => {
+    if (!soundOn() || !SOUNDS.includes(name) || !ac()) return;
+    if (AC.state === "suspended") AC.resume().catch(() => { });
+    const L = LIMIT[name] || {}, now = performance.now();
+    if (L.gap && now - (lastT[name] || 0) < L.gap) return;
+    live[name] = (live[name] || []).filter(s => s.on);
+    if (L.voices && live[name].length >= L.voices) { const o = live[name].shift(); try { o.g.gain.setTargetAtTime(0, AC.currentTime, .015); o.src.stop(AC.currentTime + .06); } catch { } }
+    lastT[name] = now;
+    loadSnd(name).then(buf => {
+      if (!buf) return;
+      const src = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime, s = { src, g, on: true };
+      src.buffer = buf; g.gain.value = vol; src.connect(g); g.connect(master);
+      const max = PHONE() && L.phone ? Math.min(L.phone, buf.duration) : buf.duration;
+      src.onended = () => { s.on = false; };
+      live[name].push(s); src.start(t);
+      if (max < buf.duration) { g.gain.setValueAtTime(vol, t + max - .04); g.gain.linearRampToValueAtTime(0, t + max); src.stop(t + max + .01); }
+    });
+  };
+  // si caricano subito, così il primo colpo non arriva in ritardo
+  window.MX_SFX_PRELOAD = (...names) => { if (soundOn() && ac()) names.forEach(loadSnd); };
+  let music = null;
+  window.MX_MUSIC = (name, on) => {   // musica di sottofondo a ripetizione
+    if (!on || !SOUNDS.includes(name)) { musicWanted = false; if (music) music.pause(); return; }
+    if (!musicOn()) { musicWanted = true; if (music && music.dataset.n === name) music.pause(); else { if (music) music.pause(); music = new Audio(sndBase + name + ".mp3"); music.dataset.n = name; music.loop = true; music.volume = .7; } return; }
+    if (!music || music.dataset.n !== name) { if (music) music.pause(); music = new Audio(sndBase + name + ".mp3"); music.dataset.n = name; music.loop = true; music.volume = .7; }
+    musicWanted = true;
+    if (music.paused && !musicTry) { musicTry = true; music.play().then(() => { musicTry = false; }, () => { musicTry = false; musicBlocked = true; }); }
+  };
+  // il browser (soprattutto sul telefono) lascia partire la musica solo dentro un tocco o un tasto: se era stata bloccata, riparte al primo
+  let musicWanted = false, musicTry = false, musicBlocked = false;
+  const unlock = () => { if (musicBlocked && music && music.paused && musicOn() && document.documentElement.classList.contains("mxplaying")) { musicBlocked = false; music.play().catch(() => { musicBlocked = true; }); } };
+  for (const ev of ["pointerdown", "touchend", "keydown", "click"]) addEventListener(ev, unlock, true);
+  // riaccesa la musica col suo interruttore: riparte subito se un gioco la stava chiedendo
+  const unlockMusic = () => { if (music && musicWanted && music.paused && document.documentElement.classList.contains("mxplaying")) music.play().catch(() => { musicBlocked = true; }); };
+  const SPK = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>${on ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'}</svg>`;
+  const NOTE = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.5" cy="15.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>${on ? "" : '<path d="M3.5 3.5l17 17" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'}</svg>`;
+  // interruttori nella barra in alto dei giochi, accanto alla casetta: l'altoparlante per i suoni, la nota per la musica (indipendenti).
+  // Sul telefono, dove c'è anche la musica, l'altoparlante apre un riquadro con i due interruttori; senza musica (Nightmare) accende e spegne e basta.
+  const flip = key => { try { localStorage.setItem(key, localStorage.getItem(key) === "0" ? "1" : "0"); } catch { } if (music && !musicOn()) music.pause(); if (musicOn()) unlockMusic(); paintSnd(); };
+  const paintSnd = () => {
+    document.querySelectorAll(".mxsnd").forEach(b => {
+      const m = b.dataset.k === "music", on = m ? musicOn() : soundOn();
+      b.innerHTML = m ? NOTE(on) : SPK(on); b.classList.toggle("off", !on);
+      b.title = m ? (on ? "Togli la musica" : "Attiva la musica") : (on ? "Togli i suoni" : "Attiva i suoni"); b.setAttribute("aria-label", b.title);
+    });
+    document.querySelectorAll(".mxsndpop").forEach(p => {
+      p.querySelector('[data-k="sound"]').classList.toggle("on", soundOn()); p.querySelector('[data-k="music"]').classList.toggle("on", musicOn());
+    });
+  };
+  window.MX_SOUND_POP = () => {   // telefono: riquadro con Suoni e Musica, aperto dall'altoparlante
+    const pop = document.createElement("div"); pop.className = "mxsndpop";
+    pop.innerHTML = '<button type="button" data-k="sound">Suoni<i></i></button><button type="button" data-k="music">Musica<i></i></button>';
+    pop.querySelectorAll("button").forEach(x => {
+      x.onclick = e => { e.stopPropagation(); flip(x.dataset.k === "music" ? "milkex.music" : "milkex.sound"); };
+      x.addEventListener("pointerdown", e => e.stopPropagation());
+    });
+    pop.addEventListener("pointerdown", e => e.stopPropagation());
+    document.addEventListener("pointerdown", () => pop.classList.remove("on"));
+    return pop;
+  };
+  window.MX_SOUND_BTN = kind => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "mxhome mxsnd"; b.dataset.k = kind || "sound";
+    b.onclick = e => {
+      e.stopPropagation();
+      if (b.dataset.k !== "music" && PHONE()) { const pop = b.parentNode.querySelector(".mxsndpop"); if (pop) { pop.classList.toggle("on"); paintSnd(); return; } }
+      flip(b.dataset.k === "music" ? "milkex.music" : "milkex.sound");
+    };
+    b.addEventListener("pointerdown", e => e.stopPropagation());
+    setTimeout(paintSnd); return b;
+  };
   const box = document.createElement("div"); box.className = "mxgame"; box.hidden = true;
-  box.innerHTML = '<canvas></canvas><div class="mxhud"><span>Punti <b id="gS">0</b></span><span id="gL" class="lives"></span><span>Record <b id="gR">0</b></span></div><div class="mxover" id="gO"></div>';
+  box.innerHTML = '<canvas></canvas><div class="mxhud"><span><button type="button" class="mxhome" aria-label="Torna alla home" title="Torna alla home (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1v-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg><span>Home</span></button></span><span class="hc"><span id="gL" class="lives"></span><span class="sc">Punti <b id="gS">0</b></span></span><span>Record <b id="gR">0</b></span></div><div class="mxover" id="gO"></div>';
   document.body.append(box);
   const cv = box.querySelector("canvas"), ctx = cv.getContext("2d"), over = box.querySelector("#gO");
+  box.querySelector(".mxhome").parentNode.classList.add("mxleft"); box.querySelector(".mxhome").after(window.MX_SOUND_BTN());   // Nightmare: niente musica, solo suoni sì/no
+  box.querySelector(".mxhome").addEventListener("click", e => { e.stopPropagation(); if (!box.hidden) btn.click(); });
+  box.querySelector(".mxhome").addEventListener("pointerdown", e => e.stopPropagation());
+  window.MX_HOME_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2L12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9a1 1 0 0 0 1 1h3.5v-5.5h3V20H17a1 1 0 0 0 1-1v-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
   // telefoni: niente bagliori (shadowBlur è la parte più pesante del disegno) e testo pre-impostato
   const LOW = matchMedia("(pointer:coarse)").matches || innerWidth < 700;
   if (LOW) Object.defineProperty(ctx, "shadowBlur", { set() { }, get() { return 0; } });
-  let W = 0, H = 0, D = 1;
-  const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D; };
+  let W = 0, H = 0, D = 1, BY = 0, LIFT = 0;
+  // telefono e tablet: l'astronave sta più in alto, sopra il dito che la guida dalla striscia in basso
+  const TOUCH = matchMedia("(pointer:coarse)").matches;
+  const size = () => { D = Math.min(innerWidth < 700 ? 1.5 : 2, devicePixelRatio || 1); W = box.clientWidth || innerWidth; H = box.clientHeight || innerHeight; cv.width = W * D; cv.height = H * D;
+    LIFT = TOUCH ? Math.round(Math.min(104, Math.max(72, H * .115))) : 0; BY = H - LIFT; };
   addEventListener("resize", () => { if (!box.hidden) size(); });
+  // il telefono può svuotare le tele quando l'app va in secondo piano: al ritorno si ricostruiscono
+  const back = () => { if (document.hidden) return; for (const k in LABELS) delete LABELS[k]; if (!box.hidden) size(); };
+  document.addEventListener("visibilitychange", back); addEventListener("pageshow", back); cv.addEventListener("contextrestored", back);
 
   // ---------- alieni: concetti di fisica e matematica che fanno paura ----------
   // ogni alieno è il disegno del concetto, con gli occhi: la paura prende forma
@@ -138,6 +320,22 @@ html.mxplaying.mxmini{overflow:auto!important}
     ["Doppia fenditura", "#a184ec", (c, k) => { c.fillRect(-16, -16, 4, 10); c.fillRect(-16, -2, 4, 4); c.fillRect(-16, 6, 4, 10);
       for (let y = -15; y <= 15; y += 2) { const I = Math.cos(y * .55 + Math.sin(k) * .3) ** 2 * Math.exp(-y * y / 260); c.globalAlpha = .25 + .75 * I; c.fillRect(2, y, 6 + 10 * I, 1.6); } c.globalAlpha = 1; }],
     ["Navier-Stokes", "#f2914f", (c, k) => { c.beginPath(); c.moveTo(0, -18); c.bezierCurveTo(10, -6, 16, 2, 14, 8); c.bezierCurveTo(12, 16, -12, 16, -14, 8); c.bezierCurveTo(-16, 2, -10, -6, 0, -18); c.fill(); c.globalAlpha = .5; c.fillStyle = "#fff"; c.beginPath(); c.ellipse(-5 + Math.sin(k) * 2, 2, 3, 5, .4, 0, 6.283); c.fill(); c.globalAlpha = 1; }]];
+  // gli stessi alieni, disegnabili su un'altra tela (Quantum Mimì): occhi che guardano verso lookX
+  window.MX_ALIEN = (c, x, y, i, t, lookX, sc = 1.35) => {
+    const [name, col, draw] = SCARY[i % SCARY.length], k = t * .003 + i;
+    c.save(); c.translate(x, y + Math.sin(k) * 1.5); c.scale(sc, sc);
+    c.fillStyle = col; c.strokeStyle = col; c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = 1;
+    draw(c, k);
+    const look = Math.max(-1.4, Math.min(1.4, (lookX - x) / 120));
+    for (const ex of [-6, 6]) {
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(ex, -3, 3.6, 0, 6.283); c.fill();
+      c.fillStyle = "#1d1726"; c.beginPath(); c.arc(ex + look, -2, 1.8, 0, 6.283); c.fill();
+    }
+    c.strokeStyle = "#1d1726"; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-9, -8); c.lineTo(-3, -6); c.moveTo(9, -8); c.lineTo(3, -6); c.stroke();
+    c.restore();
+    return { name, col };
+  };
+  window.MX_ALIEN_N = SCARY.length;
   // un cuore disegnato come una μ: la gamba sinistra scende a punta, l'arco destro chiude il cuore
   const MUHEART = `<svg viewBox="0 0 30 26"><path d="M15 24C10 20 3 15 3 9C3 5 6 2.5 9.5 2.5C12 2.5 14 4 15 6C16 4 18 2.5 20.5 2.5C24 2.5 27 5 27 9C27 15 20 20 15 24Z" fill="#c8243c" stroke="#ff6f7a" stroke-width="1.2"/>
 <path d="M11.5 7V21M11.5 10V14C11.5 16.5 13 17.6 15 17.6C17 17.6 18.5 16.5 18.5 14V7M18.5 14C18.5 16.5 19.2 17.6 20.6 17.6" fill="none" stroke="#fff4e6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="skewX(-10) translate(2 0)"/></svg>`;
@@ -163,9 +361,15 @@ html.mxplaying.mxmini{overflow:auto!important}
     const cols = Math.max(4, Math.min(8, Math.floor((W - 80) / 120))), rows = Math.min(5, 2 + G.wave);
     const gx = Math.min(130, (W - 80) / cols);
     G.aliens = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) G.aliens.push({
-      x: 60 + c * gx + gx / 2, y: (LOW ? 118 : 104) + r * 74, k: SCARY[(r * cols + c + G.wave * 5) % SCARY.length], ph: Math.random() * 6,
-      pts: (rows - r) * 10 });
+    // in ogni riga i nomi lunghi si alternano a quelli corti: due etichette lunghe non stanno mai vicine
+    // le righe partono sotto la barra in alto e si stringono se lo schermo è basso (restano lontane dalla mucca)
+    const TOP0 = LOW ? 150 : 140, RS = Math.max(58, Math.min(80, (BY - 230 - TOP0) / Math.max(1, rows - 1)));
+    for (let r = 0; r < rows; r++) {
+      const row = Array.from({ length: cols }, (_, c) => SCARY[(r * cols + c + G.wave * 5) % SCARY.length]);
+      const byLen = [...row].sort((a, b) => b[0].length - a[0].length), long = byLen.slice(0, Math.floor(cols / 2)), short = byLen.slice(Math.floor(cols / 2));
+      const order = []; for (let i = 0; i < cols; i++) order.push(i % 2 ? (long.shift() || short.shift()) : (short.shift() || long.shift()));
+      order.forEach((k, c) => G.aliens.push({ x: 60 + c * gx + gx / 2, y: TOP0 + r * RS, k, ph: Math.random() * 6, pts: (rows - r) * 10 }));
+    }
     G.speed = .03 + G.wave * .016 + Math.max(0, G.wave - 4) * .01; G.dir = 1;
   }
   function hud() {
@@ -175,8 +379,9 @@ html.mxplaying.mxmini{overflow:auto!important}
   function shoot() {
     if (G.cool > 0 || G.over) return;
     const fx = G.fx || {};
-    if (fx.calc) for (const dx of [-14, 0, 14]) G.shots.push({ x: G.ship.x + dx, y: H - 86, vx: dx * .006 });
-    else G.shots.push({ x: G.ship.x, y: H - 86, vx: 0 });
+    if (fx.calc) for (const dx of [-14, 0, 14]) G.shots.push({ x: G.ship.x + dx, y: BY - 86, vx: dx * .006 });
+    else G.shots.push({ x: G.ship.x, y: BY - 86, vx: 0 });
+    window.MX_SFX("nightmare-sparo");
     G.cool = fx.rule ? 110 : 260;
   }
   const LABELS = {};
@@ -199,35 +404,73 @@ html.mxplaying.mxmini{overflow:auto!important}
     // il nome è disegnato una volta sola e poi copiato
     let lab = LABELS[name];
     if (!lab) {
+      // i nomi lunghi vanno su due righe (Oscillatore / armonico, Navier- / Stokes), così restano stretti
+      const lines = name.length > 10 ? (name.includes(" ") ? [name.slice(0, name.indexOf(" ")), name.slice(name.indexOf(" ") + 1)] : name.includes("-") ? [name.slice(0, name.indexOf("-") + 1), name.slice(name.indexOf("-") + 1)] : [name]) : [name];
       lab = LABELS[name] = document.createElement("canvas"); const g = lab.getContext("2d"); g.font = "italic 24px 'Latin Modern',serif";
-      lab.width = Math.ceil(g.measureText(name).width) + 8; lab.height = 32;
-      g.font = "italic 24px 'Latin Modern',serif"; g.fillStyle = "rgba(239,234,248,.75)"; g.textAlign = "center"; g.fillText(name, lab.width / 2, 24);
+      lab.width = Math.ceil(Math.max(...lines.map(l => g.measureText(l).width))) + 8; lab.height = 6 + 26 * lines.length;
+      g.font = "italic 24px 'Latin Modern',serif"; g.fillStyle = "rgba(239,234,248,.75)"; g.textAlign = "center"; lines.forEach((l, i) => g.fillText(l, lab.width / 2, 24 + i * 26));
     }
     ctx.drawImage(lab, a.x - lab.width / 4, a.y + 24, lab.width / 2, lab.height / 2);
   }
-  function drawShip(t) {   // la mucca astronauta dentro la sua navicella
-    const x = G.ship.x, y = H - 60;
-    ctx.save(); ctx.translate(x, y);
-    const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 34); g.addColorStop(0, "rgba(242,145,79,.25)"); g.addColorStop(1, "rgba(242,145,79,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#2a2140"; ctx.strokeStyle = "#c4a8ff"; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.ellipse(0, 10, 28, 9, 0, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#f2914f"; for (const k of [-16, 0, 16]) { ctx.beginPath(); ctx.arc(k, 11, 2.4, 0, 6.283); ctx.fill(); }
+  function drawShip(t, c = ctx, sx = G.ship.x, sy = BY - 60, score = G.score) {   // la mucca astronauta (Mumù) dentro la sua navicella, con qualche dettaglio da nerd
+    const x = sx, y = sy;
+    c.save(); c.translate(x, y);
+    const g = c.createRadialGradient(0, 0, 4, 0, 0, 36); g.addColorStop(0, "rgba(242,145,79,.22)"); g.addColorStop(1, "rgba(242,145,79,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 36, 0, 6.283); c.fill();
+    // fiamma del propulsore sotto lo scafo, che sfarfalla
+    const fl = 7 + Math.sin(t * .05) * 2 + Math.sin(t * .13) * 1.2;
+    const fg = c.createLinearGradient(0, 16, 0, 18 + fl); fg.addColorStop(0, "rgba(255,236,160,.95)"); fg.addColorStop(.5, "rgba(242,145,79,.7)"); fg.addColorStop(1, "rgba(122,79,208,0)");
+    c.fillStyle = fg; c.beginPath(); c.moveTo(-6, 16); c.quadraticCurveTo(0, 18 + fl * 1.6, 6, 16); c.closePath(); c.fill();
+    // antenna con la lucina che lampeggia
+    c.strokeStyle = "#8f86a8"; c.lineWidth = 1.2; c.beginPath(); c.moveTo(19, 6); c.lineTo(23, -10); c.stroke();
+    const on = (t % 1200) < 600; c.fillStyle = on ? "#7fe07a" : "#2f5a33"; c.beginPath(); c.arc(23, -10.5, 2, 0, 6.283); c.fill();
+    if (on) { c.fillStyle = "rgba(127,224,122,.25)"; c.beginPath(); c.arc(23, -10.5, 4.5, 0, 6.283); c.fill(); }
+    // scafo: disco con la cupola bassa e le linee dei pannelli
+    const hg = c.createLinearGradient(0, 2, 0, 18); hg.addColorStop(0, "#3a2f58"); hg.addColorStop(1, "#1c1530");
+    c.fillStyle = hg; c.strokeStyle = "#c4a8ff"; c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(0, 10, 29, 9, 0, 0, 6.283); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(196,168,255,.35)"; c.lineWidth = .8;
+    c.beginPath(); c.ellipse(0, 10, 21, 5.5, 0, 0, 6.283); c.stroke();
+    for (const px of [-18, -9, 9, 18]) { c.beginPath(); c.moveTo(px, 4.2 + Math.abs(px) * .05); c.lineTo(px * 1.12, 16.5 - Math.abs(px) * .08); c.stroke(); }
+    // rivetti sul bordo
+    c.fillStyle = "rgba(233,220,192,.6)"; for (let a = 0; a < 6.283; a += .5) { const rx = Math.cos(a) * 26.5, ry = 10 + Math.sin(a) * 7.6; if (ry > 9) { c.beginPath(); c.arc(rx, ry, .7, 0, 6.283); c.fill(); } }
+    // fila di LED che contano in binario (il punteggio, bit per bit)
+    const bits = (score >> 0) & 255;
+    for (let b = 0; b < 8; b++) { const lit = (bits >> (7 - b)) & 1, lx = -12.25 + b * 3.5;
+      c.fillStyle = lit ? "#f2914f" : "rgba(242,145,79,.22)"; c.beginPath(); c.arc(lx, 13.4, 1.15, 0, 6.283); c.fill(); }
+    // decalcomania ħ sul fianco
+    c.fillStyle = "rgba(196,168,255,.85)"; c.font = "italic 7px 'Latin Modern',serif"; c.textAlign = "center"; c.fillText("ħ", -21, 12.5);
     // la mucca: corpo latte a macchie, testa con il casco
-    ctx.fillStyle = "#fbf7ef"; ctx.beginPath(); ctx.ellipse(0, -2, 15, 9, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#7a4fd0"; ctx.beginPath(); ctx.ellipse(-5, -4, 5, 3.5, .3, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#db6a2c"; ctx.beginPath(); ctx.ellipse(6, 0, 4, 3, -.3, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#fbf7ef"; ctx.beginPath(); ctx.arc(0, -15, 7, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#f0b3bd"; ctx.beginPath(); ctx.ellipse(0, -11, 4, 2.6, 0, 0, 6.283); ctx.fill();
-    ctx.fillStyle = "#1d1726"; ctx.beginPath(); ctx.arc(-2.6, -17, 1.2, 0, 6.283); ctx.arc(2.6, -17, 1.2, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = "#e9dcc0"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-5, -20); ctx.lineTo(-8, -25); ctx.moveTo(5, -20); ctx.lineTo(8, -25); ctx.stroke();
-    ctx.strokeStyle = "rgba(220,232,255,.85)"; ctx.fillStyle = "rgba(188,212,255,.16)"; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, -15.5, 10, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, -15.5, 7.5, 3.6, 4.4); ctx.stroke();
-    // collare sul collo: il casco parte da qui
-    ctx.fillStyle = "#cfd3e6"; ctx.strokeStyle = "#3a3346"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(0, -6, 7, 2.4, 0, 0, 6.283); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    c.fillStyle = "#fbf7ef"; c.beginPath(); c.ellipse(0, -2, 15, 9, 0, 0, 6.283); c.fill();
+    c.fillStyle = "#7a4fd0"; c.beginPath(); c.ellipse(-5, -4, 5, 3.5, .3, 0, 6.283); c.fill();
+    c.fillStyle = "#db6a2c"; c.beginPath(); c.ellipse(6, 0, 4, 3, -.3, 0, 6.283); c.fill();
+    // collare del casco: sul bordo inferiore della bolla, attorno al collo
+    c.fillStyle = "#cfd3e6"; c.strokeStyle = "#3a3346"; c.lineWidth = 1;
+    c.beginPath(); c.ellipse(0, -8, 7.4, 2.3, 0, 0, 6.283); c.fill(); c.stroke();
+    c.fillStyle = "#8f86a8"; for (const bx of [-4.5, 0, 4.5]) { c.beginPath(); c.arc(bx, -8, .7, 0, 6.283); c.fill(); }
+    c.fillStyle = "#fbf7ef"; c.beginPath(); c.arc(0, -15, 7, 0, 6.283); c.fill();
+    c.fillStyle = "#f0b3bd"; c.beginPath(); c.ellipse(0, -11, 4, 2.6, 0, 0, 6.283); c.fill();
+    c.fillStyle = "#1d1726"; c.beginPath(); c.arc(-2.6, -17, 1.2, 0, 6.283); c.arc(2.6, -17, 1.2, 0, 6.283); c.fill();
+    c.strokeStyle = "#e9dcc0"; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-4.5, -20); c.lineTo(-6.6, -23.6); c.moveTo(4.5, -20); c.lineTo(6.6, -23.6); c.stroke();
+    // bolla del casco: poggia sul collare
+    c.strokeStyle = "rgba(220,232,255,.85)"; c.fillStyle = "rgba(188,212,255,.16)"; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(0, -16.5, 9.6, 0, 6.283); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 1.2; c.beginPath(); c.arc(0, -16.5, 7.2, 3.6, 4.4); c.stroke();
+    c.restore();
+  }
+  // la stessa navicella su un'altra tela (scheda di Nightmare in MILKeX Mobile)
+  window.MX_DRAW_SHIP = (cv2, x, y, scale, t = performance.now(), score = 42) => { const g = cv2.getContext("2d"); g.save(); g.translate(x, y); g.scale(scale, scale); drawShip(t, g, 0, 0, score); g.restore(); };
+  // striscia di comando sotto l'astronave (solo touch): si trascina qui il dito, l'astronave resta visibile sopra
+  function drawPad(t) {
+    const y0 = BY - 8;
+    const g = ctx.createLinearGradient(0, y0, 0, H); g.addColorStop(0, "rgba(196,168,255,0)"); g.addColorStop(.35, "rgba(196,168,255,.07)"); g.addColorStop(1, "rgba(196,168,255,.12)");
+    ctx.fillStyle = g; ctx.fillRect(0, y0, W, H - y0);
+    ctx.strokeStyle = "rgba(196,168,255,.22)"; ctx.setLineDash([4, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y0 + 14); ctx.lineTo(W, y0 + 14); ctx.stroke(); ctx.setLineDash([]);
+    // guida: dove sta il dito e dove sta l'astronave
+    const x = G.ship.x, a = G.ptr != null ? .55 : .3 + .1 * Math.sin(t * .004);
+    ctx.strokeStyle = `rgba(242,145,79,${a})`; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, BY + 18); ctx.lineTo(x, H - LIFT * .35); ctx.stroke();
+    ctx.fillStyle = `rgba(242,145,79,${a})`; ctx.beginPath(); ctx.arc(x, H - LIFT * .35, 5, 0, 6.283); ctx.fill();
+    if (G.ptr == null && !G.over) { ctx.fillStyle = "rgba(239,234,248,.45)"; ctx.font = "italic 13px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText("trascina il dito qui sotto", W * .42, H - LIFT * .12); }
   }
   function frame(t) {
     if (box.hidden) return;
@@ -240,7 +483,8 @@ html.mxplaying.mxmini{overflow:auto!important}
       const sp = .45 * dt;
       if (G.keys.ArrowLeft || G.keys.a) G.ship.x -= sp;
       if (G.keys.ArrowRight || G.keys.d) G.ship.x += sp;
-      if (G.ptr != null) { G.ship.x += Math.max(-sp, Math.min(sp, G.ptr - G.ship.x)); if (G.cool <= 0) shoot(); }
+      // col dito l'astronave lo segue subito anche negli scatti veloci (prima era limitata alla velocità della tastiera)
+      if (G.ptr != null) { const d = G.ptr - G.ship.x, fast = TOUCH ? 2.6 * dt : sp; G.ship.x += Math.max(-fast, Math.min(fast, d * Math.min(1, dt / 30))); if (G.cool <= 0) shoot(); }
       if (G.keys[" "]) shoot();
       G.ship.x = Math.max(30, Math.min(W - 30, G.ship.x)); G.cool -= dt;
       // alieni: avanti e indietro, e scendono quando toccano il bordo
@@ -259,31 +503,31 @@ html.mxplaying.mxmini{overflow:auto!important}
         const s = G.shots[i]; s.y -= .7 * dt; s.x += (s.vx || 0) * dt;
         const hit = G.aliens.findIndex(a => Math.abs(a.x - s.x) < 24 && Math.abs(a.y - s.y) < 22);
         if (hit >= 0) { const a = G.aliens[hit]; G.score += a.pts;
-          if (G.drops.length < 1 && Math.random() < Math.max(.02, .11 * Math.pow(.78, G.wave - 1))) G.drops.push({ x: a.x, y: a.y, h: HELPS[Math.floor(Math.random() * HELPS.length)] }); G.boom.push({ x: a.x, y: a.y, t, c: a.col, n: a.name }); G.aliens.splice(hit, 1); G.shots.splice(i, 1); hud(); continue; }
+          if (G.drops.length < 1 && Math.random() < Math.max(.02, .11 * Math.pow(.78, G.wave - 1))) G.drops.push({ x: a.x, y: a.y, h: HELPS[Math.floor(Math.random() * HELPS.length)] }); G.boom.push({ x: a.x, y: a.y, t, c: a.col, n: a.name }); G.aliens.splice(hit, 1); G.shots.splice(i, 1); window.MX_SFX("nightmare-colpito"); hud(); continue; }
         if (s.y < -10) G.shots.splice(i, 1);
       }
       for (let i = G.bombs.length - 1; i >= 0; i--) {
         const b = G.bombs[i]; b.y += (b.v || .28) * dt;
-        if (Math.abs(b.x - G.ship.x) < (b.big ? 36 : 24) && b.y > H - 84 && b.y < H - 36) {
+        if (Math.abs(b.x - G.ship.x) < (b.big ? 36 : 24) && b.y > BY - 84 && b.y < BY - 36) {
           G.bombs.splice(i, 1);
           if (G.fx.form) { G.boom.push({ x: b.x, y: b.y, t, c: "#bcd4ff" }); continue; }   // il formulario para il colpo
-          G.lives--; G.boom.push({ x: G.ship.x, y: H - 60, t, c: "#f2914f" }); hud(); if (G.lives <= 0) gameOver(); continue; }
+          G.lives--; window.MX_SFX("nightmare-danno"); G.boom.push({ x: G.ship.x, y: BY - 60, t, c: "#f2914f" }); hud(); if (G.lives <= 0) lose("vite"); continue; }
         if (b.y > H) G.bombs.splice(i, 1);
       }
       // aiuti che cadono
       for (let i = G.drops.length - 1; i >= 0; i--) {
         const d = G.drops[i]; d.y += .12 * dt;
-        if (Math.abs(d.x - G.ship.x) < 30 && d.y > H - 90 && d.y < H - 30) {
+        if (Math.abs(d.x - G.ship.x) < 30 && d.y > BY - 90 && d.y < BY - 30) {
           const id = d.h.id; G.drops.splice(i, 1);
           if (id === "gomma") { for (const b of G.bombs) G.boom.push({ x: b.x, y: b.y, t, c: "#ff9fb0" }); G.bombs = []; }
           else if (id === "caffe") G.lives = Math.min(3, G.lives + 1);
           else G.fx[id] = t + Math.max(3500, 8000 - (G.wave - 1) * 700);
-          G.boom.push({ x: G.ship.x, y: H - 90, t, c: d.h.col, n: d.h.name });
+          G.boom.push({ x: G.ship.x, y: BY - 90, t, c: d.h.col, n: d.h.name }); window.MX_SFX("nightmare-raccolto");
           hud(); continue;
         }
         if (d.y > H) G.drops.splice(i, 1);
       }
-      if (G.aliens.some(a => a.y > H - 110)) gameOver();
+      if (!G.over && G.aliens.some(a => a.y > BY - 110)) lose("alieni");
       if (!G.aliens.length) nextWave();
     }
     // disegno
@@ -302,9 +546,10 @@ html.mxplaying.mxmini{overflow:auto!important}
       ctx.translate(-12, -12); ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = "round"; ctx.stroke(d.h.p); ctx.restore();
       ctx.fillStyle = d.h.col; ctx.font = "italic 12px 'Latin Modern',serif"; ctx.textAlign = "center"; ctx.fillText(d.h.name, d.x, d.y + 30);
     }
+    if (LIFT) drawPad(t);
     if (!G.over || G.lives > 0) drawShip(t);
     if (G.fx.form) { ctx.save(); ctx.strokeStyle = "rgba(188,212,255,.8)"; ctx.lineWidth = 2; ctx.shadowColor = "#bcd4ff"; ctx.shadowBlur = 14;
-      ctx.beginPath(); ctx.arc(G.ship.x, H - 66, 40 + Math.sin(t * .01) * 2, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); ctx.restore(); }
+      ctx.beginPath(); ctx.arc(G.ship.x, BY - 66, 40 + Math.sin(t * .01) * 2, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); ctx.restore(); }
     // aiuti attivi, con il tempo che resta
     let ax = 22;
     for (const k in G.fx) { const h = HELPS.find(x => x.id === k), left = Math.max(0, (G.fx[k] - t) / 8000);
@@ -319,55 +564,270 @@ html.mxplaying.mxmini{overflow:auto!important}
       ctx.globalAlpha = 1; return true;
     });
   }
-  // ---------- fine partita, record e classifica ----------
-  // MILKeX Mobile: la stessa classifica, letta e scritta direttamente su GitHub (issue "classifica")
-  const MX_REPO = "GabryTucci/MILKeX-app";
-  async function ghScore(score) {
-    const tok = window.MX_GH_TOKEN(), H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
-    const gh = (path, opt = {}) => fetch("https://api.github.com" + path, { ...opt, headers: { ...H, ...(opt.body ? { "Content-Type": "application/json" } : {}) } }).then(r => r.ok ? r.json() : Promise.reject(r.status));
-    const me = (await gh("/user")).login;
-    let iss = (await gh(`/repos/${MX_REPO}/issues?labels=classifica&state=all&per_page=5`))[0];
-    if (!iss) iss = await gh(`/repos/${MX_REPO}/issues`, { method: "POST", body: JSON.stringify({ title: "Classifica di Mucca Invaders", body: "Record dei giocatori di MILKeX.", labels: ["classifica"] }) });
-    const read = async () => (await gh(`/repos/${MX_REPO}/issues/${iss.number}/comments?per_page=100`)).map(c => { const m = /<!--\s*milkex-score:\s*([^,>]+),\s*(\d+)\s*-->/.exec(c.body || ""); return m && { login: m[1].trim(), score: +m[2], id: c.id }; }).filter(Boolean);
-    let rows = await read();
-    if (score) {
-      const mine = rows.find(x => x.login.toLowerCase() === me.toLowerCase()), body = `**${me}**: ${score} punti\n\n<!-- milkex-score: ${me},${score} -->`;
-      if (!mine) await gh(`/repos/${MX_REPO}/issues/${iss.number}/comments`, { method: "POST", body: JSON.stringify({ body }) });
-      else if (score > mine.score) await gh(`/repos/${MX_REPO}/issues/comments/${mine.id}`, { method: "PATCH", body: JSON.stringify({ body }) });
-      rows = await read();
+  // ---------- seconda possibilità: una domanda vero/falso di scienze di base ----------
+  // [affermazione, vera?, spiegazione breve]. Una sola seconda possibilità per partita.
+  const QUIZ = [
+    ["La luce nel vuoto viaggia a circa 300 000 km al secondo.", true, "c ≈ 3·10⁸ m/s."],
+    ["Il suono si propaga anche nel vuoto.", false, "Il suono ha bisogno di un mezzo (aria, acqua, solidi)."],
+    ["L'acqua pura bolle a 100 °C al livello del mare.", true, "A 1 atm l'acqua bolle a 100 °C."],
+    ["Lo zero assoluto corrisponde a 0 °C.", false, "Lo zero assoluto è 0 K, cioè −273,15 °C."],
+    ["La formula chimica dell'acqua è H₂O.", true, "Due atomi di idrogeno e uno di ossigeno."],
+    ["Il simbolo chimico dell'oro è Ag.", false, "L'oro è Au; Ag è l'argento."],
+    ["Un protone ha carica elettrica positiva.", true, "Protone +e, elettrone −e, neutrone 0."],
+    ["L'elettrone è più pesante del protone.", false, "Il protone è circa 1836 volte più pesante."],
+    ["In assenza di aria una piuma e un martello cadono insieme.", true, "Senza attrito l'accelerazione di gravità è uguale per tutti i corpi."],
+    ["Sulla Luna l'accelerazione di gravità è maggiore che sulla Terra.", false, "È circa 1/6 di quella terrestre."],
+    ["L'energia si misura in joule.", true, "1 J = 1 N·m."],
+    ["La forza si misura in watt.", false, "La forza si misura in newton; il watt è una potenza."],
+    ["Un numero primo ha esattamente due divisori.", true, "1 e sé stesso."],
+    ["1 è un numero primo.", false, "Per definizione un primo ha esattamente due divisori: 1 ne ha uno solo."],
+    ["La somma degli angoli interni di un triangolo è 180°.", true, "Nella geometria euclidea sì."],
+    ["π è un numero razionale.", false, "π è irrazionale (e anche trascendente)."],
+    ["La derivata di x² è 2x.", true, "d(xⁿ)/dx = n xⁿ⁻¹."],
+    ["L'integrale di 1/x è x².", false, "È log|x| + costante."],
+    ["√2 è circa 1,414.", true, "√2 ≈ 1,41421."],
+    ["0,999… (periodico) è uguale a 1.", true, "Sono due scritture dello stesso numero."],
+    ["Il pH di una soluzione acida è maggiore di 7.", false, "Acida: pH < 7; basica: pH > 7."],
+    ["L'ossigeno è il gas più abbondante nell'aria.", false, "È l'azoto (circa il 78%); l'ossigeno è circa il 21%."],
+    ["Il diamante e la grafite sono fatti entrambi di carbonio.", true, "Sono due forme diverse dello stesso elemento."],
+    ["Il ferro è attratto da una calamita.", true, "Il ferro è ferromagnetico."],
+    ["L'alluminio è fortemente attratto da una calamita.", false, "L'alluminio è paramagnetico: l'effetto è debolissimo."],
+    ["La Terra impiega circa 24 ore a ruotare su sé stessa.", true, "Il giorno siderale è di circa 23 h 56 min."],
+    ["Il Sole è un pianeta.", false, "Il Sole è una stella."],
+    ["La luce del Sole impiega circa 8 minuti ad arrivare sulla Terra.", true, "Circa 8 minuti e 20 secondi."],
+    ["Giove è il pianeta più grande del Sistema solare.", true, "Ha una massa circa 318 volte quella terrestre."],
+    ["Mercurio è il pianeta più lontano dal Sole.", false, "È il più vicino; il più lontano è Nettuno."],
+    ["Il DNA si trova nel nucleo delle cellule eucariote.", true, "Anche nei mitocondri, in piccola parte."],
+    ["Le piante assorbono ossigeno per fare la fotosintesi.", false, "Assorbono CO₂ e liberano ossigeno."],
+    ["Il cuore umano ha quattro cavità.", true, "Due atri e due ventricoli."],
+    ["Il tempo di dimezzamento di un nucleo radioattivo dipende dalla temperatura.", false, "Non dipende dalle condizioni esterne."],
+    ["E = mc² lega massa ed energia.", true, "Massa ed energia sono equivalenti (Einstein, 1905)."],
+    ["In un circuito la corrente si misura in volt.", false, "La corrente si misura in ampere; la tensione in volt."],
+    ["La legge di Ohm dice che V = R·I.", true, "Tensione = resistenza × corrente."],
+    ["Un oggetto in moto rettilineo uniforme ha accelerazione nulla.", true, "Velocità costante: accelerazione zero."],
+    ["Se la somma delle forze è zero un corpo deve per forza essere fermo.", false, "Può muoversi di moto rettilineo uniforme (primo principio)."],
+    ["Il ghiaccio galleggia sull'acqua perché è meno denso.", true, "L'acqua solida è circa il 9% meno densa di quella liquida."],
+    ["Il mercurio è un metallo liquido a temperatura ambiente.", true, "Fonde a circa −39 °C."],
+    ["Gli atomi di uno stesso elemento hanno tutti lo stesso numero di neutroni.", false, "Possono differire: sono gli isotopi."],
+    ["Il numero atomico è il numero di protoni nel nucleo.", true, "Identifica l'elemento."],
+    ["Il logaritmo naturale di e vale 1.", true, "ln e = 1."],
+    ["Il seno di 90° vale 0.", false, "sin 90° = 1; è il coseno di 90° a valere 0."],
+    ["Due rette parallele nel piano non si incontrano mai.", true, "Nella geometria euclidea."],
+    ["Il volume di una sfera è 4/3 π r³.", true, "E la superficie è 4 π r²."],
+    ["Un anno luce è un'unità di tempo.", false, "È una distanza: quella percorsa dalla luce in un anno."],
+    ["L'arcobaleno nasce dalla dispersione della luce nelle gocce d'acqua.", true, "Rifrazione e riflessione separano i colori."],
+    ["Il colore del cielo è blu perché riflette il mare.", false, "È la diffusione di Rayleigh: la luce blu viene diffusa di più."],
+    ["L'atomo è per lo più spazio vuoto.", true, "Il nucleo è circa 100 000 volte più piccolo dell'atomo."],
+    ["Il sale da cucina è cloruro di sodio.", true, "NaCl."],
+    ["La velocità del suono in aria è circa 340 m/s.", true, "A temperatura ambiente."],
+    ["Un elettronvolt è più grande di un joule.", false, "1 eV ≈ 1,6·10⁻¹⁹ J."],
+    ["Il calore passa spontaneamente da un corpo freddo a uno caldo.", false, "Va dal caldo al freddo (secondo principio della termodinamica)."],
+  ];
+  let quizOrder = [];
+  const nextQuiz = () => { if (!quizOrder.length) quizOrder = QUIZ.map((_, i) => i).sort(() => Math.random() - .5); return QUIZ[quizOrder.pop()]; };
+  // host: il pannello in cui mostrarla. Prima si sceglie: rispondere a una domanda (7 secondi) o ricominciare da zero.
+  // done(true): risposta giusta, si riprende · done(false): sbagliata o tempo scaduto · done("restart"): nuova partita
+  const QUIZ_SECONDS = 7;
+  window.MX_QUIZ = (host, done) => {
+    const stop = e => e.stopPropagation();
+    const el = document.createElement("div"); el.className = "mxquiz";
+    el.innerHTML = `<div class="k">Eliminato</div><h3>Seconda possibilità</h3>
+      <p class="q">Rispondi a una domanda vero/falso di scienze in ${QUIZ_SECONDS} secondi: se indovini riprendi da dove eri.</p>
+      <div class="b"><button type="button" data-c="quiz">Rispondi</button><button type="button" data-c="restart" class="alt">Ricomincia da zero</button></div>`;
+    host.replaceChildren(el);
+    const back = host.parentElement; if (back) back.classList.add("mxdim");   // sfondo oscurato e sfocato: risalta la finestra
+    const fin = done; done = v => { if (back) back.classList.remove("mxdim"); fin(v); };
+    el.querySelectorAll("button").forEach(b => b.addEventListener("pointerdown", stop));
+    el.querySelector('[data-c="restart"]').onclick = e => { stop(e); done("restart"); };
+    el.querySelector('[data-c="quiz"]').onclick = e => { stop(e); window.MX_SFX("clic"); ask(); };
+    function ask() {
+      const [q, ok, why] = nextQuiz();
+      el.innerHTML = `<div class="k">Seconda possibilità</div><h3>Vero o falso?</h3><p class="q">${q}</p>
+        <div class="tm"><i></i><span>${QUIZ_SECONDS}</span></div>
+        <div class="b"><button type="button" data-a="1">Vero</button><button type="button" data-a="0" class="alt">Falso</button></div><p class="r" hidden></p>`;
+      const bar = el.querySelector(".tm i"), num = el.querySelector(".tm span"), t0 = performance.now();
+      let answered = false;
+      const tick = () => {   // conto alla rovescia: la barra si svuota in 7 secondi
+        if (answered || !el.isConnected) return;
+        const left = Math.max(0, QUIZ_SECONDS * 1000 - (performance.now() - t0));
+        bar.style.width = (left / (QUIZ_SECONDS * 10)) + "%"; num.textContent = Math.ceil(left / 1000);
+        el.querySelector(".tm").classList.toggle("hurry", left < 3000);
+        if (left <= 0) return answer(null);
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      function answer(b) {
+        if (answered) return; answered = true;
+        const right = !!b && (b.dataset.a === "1") === ok;
+        if (b) b.classList.add(right ? "yes" : "no");
+        if (!right) el.querySelector(`[data-a="${ok ? 1 : 0}"]`).classList.add("yes");
+        const r = el.querySelector(".r"); r.hidden = false;
+        r.innerHTML = (right ? "<b>Giusto!</b> Si riparte da dove eri. " : b ? "<b>Sbagliato.</b> " : "<b>Tempo scaduto.</b> ") + why;
+        window.MX_SFX(right ? "giusto" : "sbagliato");
+        setTimeout(() => done(right), right ? 1600 : 2600);
+      }
+      el.querySelectorAll("[data-a]").forEach(b => { b.addEventListener("pointerdown", stop); b.onclick = e => { stop(e); answer(b); }; });
     }
-    rows.sort((a, b) => b.score - a.score);
-    return { me, top: rows.slice(0, 10) };
+  };
+  // ---------- classifica unica dei giochi (MILKeX, MILKeX Mobile, MILKeX Games) ----------
+  // Sta nel Worker di Cloudflare. Chi usa MILKeX compare con il suo account GitHub (verificato, con la μ accanto);
+  // su MILKeX Games si gioca senza account e si sceglie un nome la prima volta.
+  const SCORES = "https://milkex-auth.gabrieletucci05.workers.dev/scores";
+  const NAMEKEY = "milkex.games.name";
+  // codice casuale di questo dispositivo: solo chi l'ha scritta può rinominare la propria riga
+  const mxPid = () => { let p = ""; try { p = localStorage.getItem("milkex.games.pid") || ""; if (!p) { p = Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16).padStart(2, "0")).join(""); localStorage.setItem("milkex.games.pid", p); } } catch { } return p; };
+  // MILKeX Games: cambio nome, la riga in classifica segue il nuovo nome
+  window.MX_RENAME = async (from, name) => {
+    const r = await fetch(SCORES, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rename: 1, from, name, pid: mxPid() }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "classifica non raggiungibile");
+    return j;
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  async function scoreCall(game, score, name) {
+    if (window.MX_GH_TOKEN || window.MX_GAMES) {   // dal browser direttamente al Worker
+      const hd = { "Content-Type": "application/json" };
+      if (window.MX_GH_TOKEN && window.MX_GH_TOKEN()) hd.Authorization = "Bearer " + window.MX_GH_TOKEN();   // su MILKeX Games solo chi ha fatto l'accesso
+      const r = score ? await fetch(SCORES, { method: "POST", headers: hd, body: JSON.stringify({ game, score, name, pid: window.MX_GAMES ? mxPid() : undefined }) }) : await fetch(SCORES + "?game=" + game);
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "");
+      return { me: (j.me && j.me.name) || name || "", top: j.top.map(x => ({ login: x.name, score: x.score, milkex: x.milkex })) };
+    }
+    // MILKeX sul computer: passa dal server, che firma con l'account GitHub dell'utente
+    const r = await fetch("/api/score?game=" + (game === "mimi" || game === "sid" ? game : ""), score ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ score }) } : {});
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "");
+    return j;
   }
-  function showTop(j) {
-    const ol = over.querySelector("#gTop"); if (!ol) return;
-    ol.innerHTML = j.top.length ? j.top.map(x => `<li class="${x.login.toLowerCase() === j.me.toLowerCase() ? "me" : ""}">${x.login} — ${x.score}</li>`).join("") : "<li>sei il primo!</li>";
+  // ---------- progressi in comune: chi ha accesso a MILKeX ritrova le stesse partite sul computer, sul telefono e su MILKeX Games.
+  // Chi gioca su MILKeX Games senza account non cambia niente: i progressi restano sul dispositivo.
+  const SAVES = SCORES.replace(/scores$/, "saves"), SYNC_KEYS = ["milkex.sidereus", "milkex.flappy", "milkex.invaders"];
+  const ghTok = () => (window.MX_GH_TOKEN && window.MX_GH_TOKEN()) || "";
+  const syncable = () => !!ghTok() || (!window.MX_GH_TOKEN && !window.MX_GAMES);   // sul computer passa dal server di MILKeX
+  async function syncCall(body) {
+    const tok = ghTok(), hd = body ? { "Content-Type": "application/json" } : {};
+    if (tok) hd.Authorization = "Bearer " + tok;
+    const r = await fetch(tok ? SAVES : "/api/gamesave", { method: body ? "POST" : "GET", headers: hd, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "salvataggi non raggiungibili");
+    return j;
+  }
+  const sidOf = v => { try { const s = JSON.parse(v); return s && s.v === 1 ? s : null; } catch { return null; } };
+  // a = locale, b = remoto: quale tenere (il più avanti vince; «Ricomincia da zero» vince sulla partita vecchia)
+  function better(k, a, b) {
+    if (b == null) return a; if (a == null) return b;
+    if (k !== "milkex.sidereus") return String(Math.max(+a || 0, +b || 0));
+    const A = sidOf(a), B = sidOf(b); if (!B) return a; if (!A) return b;
+    if ((A.wipe || 0) !== (B.wipe || 0)) return (A.wipe || 0) > (B.wipe || 0) ? a : b;
+    const pa = (A.past || 0) + (A.total || 0), pb = (B.past || 0) + (B.total || 0);
+    return pa !== pb ? (pa > pb ? a : b) : ((A.last || 0) >= (B.last || 0) ? a : b);
+  }
+  let syncing = null;
+  // stato dell'ultima sincronizzazione, mostrato nelle impostazioni: quando è riuscita o perché no
+  window.MX_SYNC_STATE = { at: 0, err: "" };
+  window.MX_SYNC = () => {
+    if (syncing) return syncing;
+    if (!syncable()) { window.MX_SYNC_STATE.err = "nessun account collegato"; return Promise.resolve(false); }
+    syncing = run().finally(() => { syncing = null; });
+    return syncing;
+  };
+  async function run() {
+    try {
+      const rem = (await syncCall()).saves || {}, out = {}; let push = false;
+      const sidOpen = window.MX_SIDEREUS_ISOPEN && window.MX_SIDEREUS_ISOPEN();
+      for (const k of SYNC_KEYS) {
+        let loc = null; try { loc = localStorage.getItem(k); } catch { }
+        let v = better(k, loc, rem[k]); if (v == null) continue;
+        if (v !== loc) {
+          // Sidereus: una partita diversa non sostituisce mai quella di questo dispositivo senza chiedere.
+          // Arriva da sola solo se qui non c'è ancora una partita, o se è stata scelta su un altro dispositivo (wipe più recente).
+          const A = k === "milkex.sidereus" && loc != null ? sidOf(loc) : null, B = A ? sidOf(rem[k]) : null;
+          const ask = A && B && (B.wipe || 0) <= (A.wipe || 0);
+          if (k === "milkex.sidereus" && (ask || (A && sidOpen))) {
+            v = rem[k];   // sul server resta quella; qui si tiene la propria finché non si sceglie
+            if (window.MX_SIDEREUS_OFFER && sidOpen) window.MX_SIDEREUS_OFFER(v); else window.MX_SID_PENDING = v;
+          }
+          else { try { localStorage.setItem(k, v); } catch { } if (k === "milkex.sidereus" && window.MX_SIDEREUS_RELOAD) window.MX_SIDEREUS_RELOAD(); }
+        }
+        out[k] = v; if (v !== rem[k]) push = true;
+      }
+      if (push) await syncCall({ saves: out });
+      window.MX_SYNC_STATE = { at: Date.now(), err: "" };
+      return true;
+    } catch (e) { window.MX_SYNC_STATE.err = e.message || "rete non raggiungibile"; return false; }
+  }
+  // all'avvio, ogni due minuti e quando si lascia la pagina
+  setTimeout(() => window.MX_SYNC(), 1500);
+  setInterval(() => { if (!document.hidden) window.MX_SYNC(); }, 120000);
+  document.addEventListener("visibilitychange", () => window.MX_SYNC());
+  const synced = () => Promise.race([window.MX_SYNC(), new Promise(r => setTimeout(r, 6000))]);   // prima di aprire un gioco, senza farlo aspettare troppo
+  // punteggi grandi (le intuizioni di Sidereus) in notazione scientifica: 2,83 × 10⁶
+  const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  window.MX_FMT_SCORE = n => { n = Number(n) || 0; if (n < 1e6) return Math.floor(n).toLocaleString("it-IT");
+    const e = Math.floor(Math.log10(n)), m = n / 10 ** e; return m.toFixed(2).replace(".", ",") + " × 10" + String(e).replace(/\d/g, d => SUP[d]); };
+  function drawTop(el, j) {
+    el.innerHTML = j.top.length ? j.top.map(x => `<li data-s="${+x.score || 0}" class="${String(x.login).toLowerCase() === String(j.me).toLowerCase() ? "me" : ""}">${esc(x.login)}${x.milkex ? ' <i class="mxu" title="utente di MILKeX">μ</i>' : ""} — ${window.MX_FMT_SCORE(x.score)}</li>`).join("") : "<li>sei il primo!</li>";
+  }
+  // el: l'elenco della classifica nel pannello di fine partita
+  window.MX_SCORE_UI = async (el, game, score) => {
+    if (!el) return;
+    let name = null; try { name = localStorage.getItem(NAMEKEY); } catch { }
+    if (window.MX_GAMES && score && !name) {   // MILKeX Games: la prima volta si sceglie il nome
+      const box = document.createElement("div"); box.className = "mxname";
+      box.innerHTML = `<label>Il tuo nome per la classifica</label><div><input maxlength="18" placeholder="es. Marco" autocomplete="nickname"><button type="button">Entra</button></div><small>Lo vedono tutti i giocatori. Puoi cambiarlo dalle impostazioni dei giochi.</small>`;
+      el.replaceWith(box);
+      const inp = box.querySelector("input"), go = async () => {
+        const v = inp.value.trim(); if (v.length < 2) { inp.focus(); return; }
+        try { localStorage.setItem(NAMEKEY, v); } catch { }
+        const ol = document.createElement("ol"); ol.className = el.className; ol.id = el.id; if (el.dataset.style) ol.dataset.style = el.dataset.style; ol.innerHTML = "<li>classifica in arrivo…</li>"; box.replaceWith(ol);
+        window.MX_SCORE_UI(ol, game, score);
+      };
+      box.querySelector("button").onclick = e => { e.stopPropagation(); go(); };
+      inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") go(); });
+      inp.addEventListener("pointerdown", e => e.stopPropagation());
+      setTimeout(() => inp.focus(), 50);
+      return;
+    }
+    try { const j = await scoreCall(game, score, name); if (el.isConnected) (el.dataset.style === "q" ? window.MX_DRAW_TOP_Q : drawTop)(el, j); }
+    catch (e) { if (el.isConnected) el.outerHTML = `<small>Classifica non disponibile${e && e.message ? " (" + esc(e.message) + ")" : ""}.</small>`; }
+  };
+  // l'esame è sempre fra poco: mezz'ora da adesso, arrotondata per eccesso al quarto d'ora (18:02 → 18:45)
+  let EXAM = null;
+  function examTime(fresh) {
+    if (!EXAM || fresh) { const d = new Date(Date.now() + 30 * 60000); const m = Math.ceil(d.getMinutes() / 15) * 15; d.setMinutes(m, 0, 0);
+      EXAM = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+    return EXAM;
+  }
+  // eliminati: la prima volta nella partita c'è una domanda vero/falso per ripartire
+  function lose(why) {
+    if (G.over) return;
+    if (G.revived) return gameOver();
+    G.over = true; G.revived = true;
+    setTimeout(() => {
+      const host = document.createElement("div"); host.className = "mxintro nm"; over.replaceChildren(host);
+      window.MX_QUIZ(host, ok => {
+        if (ok === "restart") return gameOver();   // niente domanda: schermata di fine (bocciato o record) come sempre
+        if (!ok) return gameOver();
+        over.innerHTML = ""; G.over = false; G.lives = 1; G.bombs = []; G.last = 0;
+        if (why === "alieni") for (const a of G.aliens) a.y -= 170;
+        G.fx.form = performance.now() + 3000;   // qualche secondo di scudo per ripartire tranquilli
+        hud();
+      });
+    }, 650);
   }
   async function gameOver() {
     G.over = true;
     const best = rec(), isRec = G.score > best;
     if (isRec) { try { localStorage.setItem("milkex.invaders", G.score); } catch { } }
+    window.MX_SFX(isRec ? "record" : "nightmare-fine");
     hud();
     const now = new Date(), hh = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
     over.innerHTML = `<div class="mxintro">
       <i class="ghost" style="left:6%;top:14%;font-size:30px">∮</i><i class="ghost" style="right:8%;top:10%;font-size:26px;animation-delay:-2s">∇×B</i>
       <i class="ghost" style="left:9%;bottom:16%;font-size:24px;animation-delay:-4s">∂ψ/∂t</i><i class="ghost" style="right:9%;bottom:20%;font-size:28px;animation-delay:-1s">det J</i>
-      <div class="clock"><b>${hh}</b> <span>· esame alle 9:00</span></div>
+      <div class="clock"><b>${hh}</b> <span>· esame alle ${examTime()}</span></div>
       <h2 class="goth">${isRec ? "Nuovo record" : "Bocciato"}</h2>${DRIP}
       <div class="sub">${isRec ? "l'esame forse si passa" : "ci rivediamo al prossimo appello (con l'orale obbligatorio)"}</div>
       <p><b style="font-family:'Latin Modern',serif;font-size:30px;color:#f2914f;font-weight:400">${G.score}</b> punti · ondata ${G.wave}<br>record personale ${Math.max(best, G.score)}</p>
-      <ol id="gTop"><li>classifica in arrivo…</li></ol><button id="gAgain">Gioca ancora</button><small>Clic sull'icona in basso a destra per tornare alla home</small></div>`;
-    over.querySelector("#gAgain").onclick = () => newGame();
-    try {
-      if (window.MX_GH_TOKEN) { const j = await ghScore(isRec || !best ? Math.max(best, G.score) : 0); showTop(j); return; }
-      const r = await fetch("/api/score", isRec || !best ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ score: Math.max(best, G.score) }) } : {});
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || "");
-      const ol = over.querySelector("#gTop"); if (!ol) return;
-      ol.innerHTML = j.top.length ? j.top.map(x => `<li class="${x.login.toLowerCase() === j.me.toLowerCase() ? "me" : ""}">${x.login} — ${x.score}</li>`).join("") : "<li>sei il primo!</li>";
-    } catch (e) {
-      const ol = over.querySelector("#gTop"); if (ol) ol.outerHTML = "<small>Classifica di tutti gli utenti non disponibile (serve GitHub collegato).</small>";
-    }
+      <ol id="gTop"><li>classifica in arrivo…</li></ol><button id="gAgain">Gioca ancora</button><small>${mini ? "Premi la casetta in alto a sinistra per chiudere il gioco" : "Premi la casetta in alto a sinistra per tornare alla home"}</small></div>`;
+    over.querySelector("#gAgain").onclick = () => { newGame(); };
+    window.MX_SCORE_UI(over.querySelector("#gTop"), "nightmare", Math.max(best, G.score));   // sempre il record: anche quelli fatti prima della classifica unica
   }
   const DRIP = `<svg class="drip" viewBox="0 0 300 26" preserveAspectRatio="none"><path d="M0 0H300V4C292 4 290 6 288 12C286 18 282 18 281 12C280 6 276 5 262 5C250 5 247 7 246 16C245 24 239 24 238 16C237 8 232 5 214 5C196 5 194 6 193 9C192 12 188 12 187 9C186 6 180 5 156 5C140 5 137 8 136 20C135 26 129 26 128 20C127 9 122 5 104 5C86 5 83 7 82 11C81 14 77 14 76 11C75 7 70 5 56 5C44 5 41 8 40 14C39 20 33 20 32 14C31 7 26 4 0 4Z" fill="#9e1328"/><path d="M0 0H300V2H0Z" fill="#c8243c"/></svg>`;
   let clockT = 0;
@@ -375,10 +835,10 @@ html.mxplaying.mxmini{overflow:auto!important}
     over.innerHTML = `<div class="mxintro">
       <i class="ghost" style="left:6%;top:14%;font-size:30px">∮</i><i class="ghost" style="right:8%;top:10%;font-size:26px;animation-delay:-2s">∇×B</i>
       <i class="ghost" style="left:10%;bottom:18%;font-size:24px;animation-delay:-4s">∂ψ/∂t</i><i class="ghost" style="right:9%;bottom:22%;font-size:28px;animation-delay:-1s">det J</i>
-      <div class="clock"><b id="gClock">--:--</b> <span>· esame alle 9:00</span></div>
+      <div class="clock"><b id="gClock">--:--</b> <span>· esame alle ${examTime(true)}</span></div>
       <h2 class="goth">Nightmare</h2>${DRIP}
       <div class="sub">before the exam</div>
-      <p>La notte prima dell'esame i concetti che fanno paura prendono vita e attaccano.<br>Più vai avanti, più sono veloci, e dalla terza ondata lanciano gaussiane.<br>
+      <p>La notte prima dell'esame i concetti che fanno paura prendono vita e attaccano Mumù, la mucca astronauta, nella sua navicella.<br>Più vai avanti, più sono veloci, e dalla terza ondata lanciano gaussiane.<br>
       ← → per muoverti, Spazio per sparare.<br>Con mouse o dito la mucca ti segue e spara da sola.</p><button id="gGo">Inizia</button></div>`;
     over.querySelector(".mxintro p").insertAdjacentHTML("afterend", `<div class="legend"><div class="lt">Aiuti per l'esame (cadono dagli alieni colpiti)</div>${HELPS.map(h => `<div class="li">${helpSvg(h, 22)}<b style="color:${h.col}">${h.name}</b><span>${h.desc}</span></div>`).join("")}</div>`);
     over.querySelector("#gGo").onclick = () => { clearInterval(clockT); newGame(); };
@@ -388,15 +848,102 @@ html.mxplaying.mxmini{overflow:auto!important}
   // MILKeX Mobile: il gioco parte dalla sezione Giochi; il pulsante serve solo per uscire
   if (window.MX_PLAYGROUND) setInterval(() => { btn.style.display = box.hidden ? "none" : ""; }, 400);
   let mini = false;   // aperto da "Gioca nell'attesa": finestra ridotta
-  window.MX_GAME_OPEN = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
-  window.MX_GAME_CLOSE = () => { if (!box.hidden) btn.click(); };
+  const openNight = () => { if (box.hidden) { mini = !window.MX_PLAYGROUND; btn.click(); } };
+  // Quantum Mimì: si carica la prima volta che serve, insieme al disegno di Mimì se la pagina non ce l'ha
+  const load = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = BASE + src; s.onload = ok; s.onerror = ko; document.body.append(s); });
+  // full: dalla home (schermo intero); senza: nell'attesa, finestra ridotta sopra la pagina
+  window.MX_FLAPPY = async full => {
+    if (!window.MX_COW) { window.MX_COW_LIB = 1; await load("milk-cow.js").catch(() => { }); }
+    if (!window.MX_FLAPPY_OPEN) await load("milk-flappy.js");
+    await synced();
+    window.MX_FLAPPY_OPEN(!full && !window.MX_PLAYGROUND);
+  };
+  window.MX_SIDEREUS = async () => {
+    if (!window.MX_COW) { window.MX_COW_LIB = 1; await load("milk-cow.js").catch(() => { }); }   // la mucca è la stessa degli altri giochi
+    await synced();
+    if (!window.MX_SIDEREUS_OPEN) await load("milk-sidereus.js");
+    window.MX_SIDEREUS_OPEN();
+  };
+
+  // MILKeX Games sul computer: la stessa schermata del telefono, con le stesse icone animate (prese da mobile/app.js)
+  let ART = null;
+  async function art() {
+    if (ART) return ART;
+    const [js, cssT] = await Promise.all(["mobile/app.js", "mobile/app.css"].map(f => fetch((window.ROOT || "/") + f).then(r => r.text())));
+    const a = js.indexOf("function cowArt("), b = js.indexOf("function labScreen(");
+    ART = new Function(js.slice(a, b) + "\nreturn { labArt, nightArt, flapArt, sidArt, svgEl };")();
+    const keep = cssT.split("\n").filter(l => /^(\.gpic|\.glab|\.gflap|\.gsid|\.gnight|html\.noanim \.gpic|@media \(prefers-reduced-motion:reduce\)\{\.gpic|@keyframes g)/.test(l) && /\}\s*$/.test(l) && !/::after/.test(l));
+    const st = document.createElement("style"); st.textContent = keep.join("\n").replace(/\.gnight \.gpic\{background:[^}]*\}/, "") + "\n.mxgm .gpic{width:132px;height:132px;border-radius:22px;flex:none}.mxgm .gpic svg{border-radius:22px}"; document.head.append(st);
+    return ART;
+  }
+  const gcss = document.createElement("style");
+  gcss.textContent = `
+.mxgm{position:fixed;inset:0;z-index:8300;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:rgba(20,14,32,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:mxcIn .2s ease}
+.mxgm .w{width:min(980px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:26px 28px 28px;border-radius:28px;background:#fffcf6;color:#1d1726;border:1px solid rgba(42,34,54,.12);box-shadow:0 30px 80px -30px rgba(20,10,40,.6);
+  background-image:linear-gradient(rgba(42,34,54,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(42,34,54,.05) 1px,transparent 1px);background-size:22px 22px}
+:root[data-theme="dark"] .mxgm .w{background-color:#171226;color:#efeaf8;border-color:rgba(239,234,248,.12);background-image:linear-gradient(rgba(239,234,248,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(239,234,248,.04) 1px,transparent 1px)}
+.mxgm .hd{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.mxgm h2{font:400 34px "Latin Modern","CMU Serif",Georgia,serif;margin:0;line-height:1}
+.mxgm h2 .lxk{color:#7a4fd0}.mxgm h2 .lxe{color:#db6a2c;display:inline-block;transform:translateY(.12em);margin:0 -.04em}
+.mxgm .hd small{display:block;font:500 11px "Geist Mono",ui-monospace,monospace;color:#8a7f99;margin-top:6px}
+.mxgm .x{margin-left:auto;width:40px;height:40px;border-radius:12px;border:1px solid rgba(42,34,54,.14);background:none;color:inherit;font-size:20px;cursor:pointer;display:grid;place-items:center}
+:root[data-theme="dark"] .mxgm .x{border-color:rgba(239,234,248,.14)}
+.mxgm .g{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mxgm .gcard{display:flex;gap:16px;align-items:center;text-align:left;padding:14px;border-radius:22px;cursor:pointer;font:inherit;color:inherit;background:rgba(255,255,255,.7);border:1px solid rgba(42,34,54,.12);transition:border-color .15s,transform .15s}
+:root[data-theme="dark"] .mxgm .gcard{background:rgba(255,255,255,.035);border-color:rgba(239,234,248,.1)}
+.mxgm .gcard:hover{border-color:#db6a2c;transform:translateY(-1px)}
+.mxgm .gcard:focus-visible{outline:2px solid #db6a2c;outline-offset:3px}
+.mxgm .gtx small{font:500 10.5px "Geist Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#db6a2c}
+.mxgm .gtx b{display:block;font:400 23px "Latin Modern","CMU Serif",Georgia,serif;margin:3px 0 5px}
+.mxgm .gtx p{margin:0;font-size:13.5px;line-height:1.45;color:#8a7f99}
+.mxgm .ft{margin-top:16px;font:500 11px "Geist Mono",ui-monospace,monospace;color:#8a7f99}
+@media (max-width:760px){.mxgm .g{grid-template-columns:1fr}.mxgm .gpic{width:96px!important;height:96px!important}}`;
+  document.head.append(gcss);
+  window.MX_GAMES_OPEN = async () => {
+    if (document.querySelector(".mxgm")) return;
+    const A = await art().catch(() => null); if (!A) { window.MX_FLAPPY && window.MX_FLAPPY(true); return; }
+    const d = document.createElement("div"); d.className = "mxgm";
+    d.innerHTML = `<div class="w" role="dialog" aria-label="MILKeX Games"><div class="hd"><div><h2>MIL<span class="lxk">K</span><span class="lxe">e</span>X Games</h2><small>giochi di fisica per le pause · <i>t</i><sub>pausa</sub> ≈ 5 min</small></div>
+      <button class="x" type="button" aria-label="Chiudi">×</button></div><div class="g"></div><div class="ft">Esc per chiudere · anche sul telefono, da MILKeX Games</div></div>`;
+    const dk = dark(), close = () => { d.remove(); removeEventListener("keydown", esc); }, esc = e => { if (e.key === "Escape") close(); };
+    const games = [
+      ["glab", "laboratorio", "Mimì e Mumù nel mondo della fisica", dk ? "Mumù fluttua nello spazio: prendila e lanciala, la gravità delle galassie la attira. Col tema chiaro trovi Mimì." : "Mimì è qui in home: lanciala, prova la pietra di uranio, la scatola e lo scanner a raggi X. Col tema scuro trovi Mumù.", A.labArt(), true, () => { }],
+      ["gnight", "minigioco", "Nightmare before the exam", "La notte prima dell'esame i concetti che fanno paura attaccano Mumù nella sua navicella. Difendila ed entra in classifica.", A.nightArt(), "ship", () => { if (box.hidden) { mini = false; btn.click(); } }],
+      ["gflap", "minigioco", "Quantum Mimì", "Mimì vola tra le barriere di potenziale: prendi la ψ e le attraversa per effetto tunnel. Attenta agli alieni.", A.flapArt(), "mimi", () => window.MX_FLAPPY(true)],
+      ["gsid", "incrementale", "Sidereus Muuuuncius", "La storia della scienza dalla preistoria a oggi: intuizioni, studiosi e scoperte, con le domande da indovinare.", A.sidArt(), "sid", () => window.MX_SIDEREUS()]];
+    for (const [cls, sub, title, text, svg, cows, go] of games) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "gcard " + cls;
+      b.append(A.svgEl(svg, cows)); b.insertAdjacentHTML("beforeend", `<div class="gtx"><small>${sub}</small><b>${title}</b><p>${text}</p></div>`);
+      b.onclick = () => { close(); go(); }; d.querySelector(".g").append(b);
+    }
+    d.onclick = e => { if (e.target === d || e.target.closest(".x")) close(); };
+    addEventListener("keydown", esc); document.body.append(d); d.querySelector(".gcard").focus();
+  };
+  // nell'attesa si sceglie il gioco
+  function chooser() {
+    document.getElementById("mxchoose")?.remove();
+    const d = document.createElement("div"); d.id = "mxchoose";
+    d.innerHTML = `<div class="mxc"><div class="k">Gioca nell'attesa</div><h3>Quale gioco?</h3>
+      <button data-g="f"><b>Quantum <em>Mimì</em></b><span>Mimì vola nel campo quantistico e attraversa le barriere di potenziale per effetto tunnel</span></button>
+      <button data-g="n"><b class="gth">Nightmare</b><span>before the exam: difendi Mumù, la mucca astronauta, dai concetti che fanno paura</span></button>
+      <button data-g="s"><b>Sidereus Muuuuncius</b><span>gioco incrementale: la storia della scienza con Mimì e Mumù, dalla preistoria a oggi</span></button>
+      <button data-g="x" class="no">Annulla</button></div>`;
+    d.onclick = e => { const b = e.target.closest("button"); if (!b && e.target !== d) return; d.remove(); if (!b) return;
+      if (b.dataset.g === "f") window.MX_FLAPPY(); else if (b.dataset.g === "n") openNight(); else if (b.dataset.g === "s") window.MX_SIDEREUS(); };
+    document.body.append(d);
+  }
+  window.MX_GAME_OPEN = opts => {
+    if (opts && opts.wait) return chooser();
+    openNight();
+  };
+  window.MX_GAME_CLOSE = () => { if (window.MX_FLAPPY_CLOSE) window.MX_FLAPPY_CLOSE(); if (window.MX_SIDEREUS_CLOSE) window.MX_SIDEREUS_CLOSE(); if (!box.hidden) btn.click(); };
   // mentre si gioca nell'attesa: una pillola in alto dice a che punto è la compilazione e avvisa quando ha finito
   let pill = null;
   window.MX_WAIT_STATUS = (text, done, ok = true) => {
     if (!pill) { pill = document.createElement("div"); pill.className = "mxwait"; document.body.append(pill); }
     if (text == null) { pill.remove(); pill = null; return; }
     pill.className = "mxwait" + (done ? (ok ? " done" : " ko") : "");
-    { const l = box.querySelector(".lives"); if (l) pill.style.setProperty("--mxwt", (l.getBoundingClientRect().bottom + 6) + "px"); }   // subito sotto le vite
+    { const l = box.querySelector(".mxhud"); if (l) pill.style.setProperty("--mxwt", (l.getBoundingClientRect().bottom + 6) + "px"); }   // subito sotto le vite
     pill.innerHTML = (done ? "" : "<i></i>") + "<span></span>" + (done ? "<button>Vedi</button>" : "");
     pill.querySelector("span").textContent = text;
     if (done) {
@@ -415,6 +962,7 @@ html.mxplaying.mxmini{overflow:auto!important}
     void v.offsetWidth; v.classList.add("on");
     setTimeout(() => { swap(); setTimeout(() => { v.classList.add("out"); setTimeout(() => { v.remove(); busy = false; }, 260); }, 380); }, 160);
   };
+  window.MX_VEIL = swap => veil(swap);
   btn.onclick = () => {
     if (busy) { mini = false; return; }
     const open = box.hidden;
@@ -423,7 +971,7 @@ html.mxplaying.mxmini{overflow:auto!important}
       box.classList.toggle("mini", open && mini); document.documentElement.classList.toggle("mxmini", open && mini);
       box.hidden = !open; document.documentElement.style.overflow = open && !mini ? "hidden" : "";
       if (!open) mini = false;
-      if (open) { size(); newGame(); G.over = true; start(); requestAnimationFrame(frame); }
+      if (open) { box.querySelector(".mxhome span").textContent = mini ? "Esci" : "Home"; size(); newGame(); G.over = true; start(); requestAnimationFrame(frame); }
     });
   };
   addEventListener("keydown", e => {
@@ -433,7 +981,9 @@ html.mxplaying.mxmini{overflow:auto!important}
     if ([" ", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
   });
   addEventListener("keyup", e => { if (G) G.keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-  box.addEventListener("pointerdown", e => { if (e.target.closest(".mxover>div")) return; G.ptr = e.clientX - box.getBoundingClientRect().left; box.setPointerCapture(e.pointerId); });
-  box.addEventListener("pointermove", e => { if (G && G.ptr != null) G.ptr = e.clientX - box.getBoundingClientRect().left; });
+  // la posizione della finestra si misura al tocco, non a ogni movimento (su iPad misurarla di continuo rallentava)
+  let boxL = 0;
+  box.addEventListener("pointerdown", e => { if (e.target.closest(".mxover>div")) return; boxL = box.getBoundingClientRect().left; G.ptr = e.clientX - boxL; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointermove", e => { if (!G || G.ptr == null) return; const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : []; G.ptr = (ev.length ? ev[ev.length - 1].clientX : e.clientX) - boxL; }, { passive: true });
   box.addEventListener("pointerup", () => { if (G) G.ptr = null; });
 })();
